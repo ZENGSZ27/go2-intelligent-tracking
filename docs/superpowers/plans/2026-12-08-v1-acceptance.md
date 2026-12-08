@@ -17,20 +17,21 @@
 
 ## Task 1 — Reproduce and fix stop semantics
 
-- [ ] Run the existing full unit suite as baseline in ~/go2_v1_acceptance_ws.
-- [ ] Add failing tests in go2_control/test/test_velocity_smoother.cpp for pause/idle/stale behavior/stale command and restart from zero.
-- [ ] Update arbitrateSmootherInput in go2_control/include/go2_control/velocity_smoother.hpp; run gtests before committing.
-- [ ] Add failing StopMove acknowledgement and invalid-scan tests in go2_driver/test/test_sport_driver.py and go2_safety/test/test_safety_supervisor.py; fix only the reproduced paths and verify the complete package tests.
+- [x] Run the existing full unit suite as baseline in ~/go2_v1_acceptance_ws.
+- [x] Add failing tests in go2_control/test/test_velocity_smoother.cpp for pause/idle/stale behavior/stale command and restart from zero.
+- [x] Update arbitrateSmootherInput in go2_control/include/go2_control/velocity_smoother.hpp; run gtests before committing.
+- [x] Add failing StopMove acknowledgement and invalid-scan tests in go2_driver/test/test_sport_driver.py and go2_safety/test/test_safety_supervisor.py; fix only the reproduced paths and verify the complete package tests.
 
 ## Task 2 — Isolate the V1 behavior policy
 
-- [ ] Add behavior tests for target loss, no silent ID switch, no-target start, rejected search, and manual restart after loss.
-- [ ] Implement enable_target_recovery with the existing default true; wire false through real and simulation V1 launches.
-- [ ] Test launch bindings and preserve non-V1 launch defaults.
+- [x] Add behavior tests for target loss, no silent ID switch, no-target start, rejected search, and manual restart after loss.
+- [x] Implement enable_target_recovery with the existing default true; wire false through real and simulation V1 launches.
+- [x] Test launch bindings and preserve non-V1 launch defaults.
 
 ## Task 3 — Reproducible V1 acceptance and handoff
 
-- [ ] Add a V1 acceptance command with isolated results and process-owned cleanup, selecting the V1 planner and behavior profile explicitly.
-- [ ] Run full build/unit tests, ROS integration checks and applicable Gazebo scenarios; publish measured results with environment/commit metadata and explicit hardware-pending items.
-- [ ] Update README and a V1 acceptance guide with exact launch commands, criteria, known limitations and Git baseline.
-- [ ] Review the complete diff, fix important review findings, commit logical groups, push branch and open/attach a PR.
+- [x] Add a V1 acceptance command with isolated results and process-owned cleanup, selecting the V1 planner and behavior profile explicitly.
+- [x] Run full build/unit tests, ROS integration checks and applicable Gazebo scenarios; publish measured results with environment/commit metadata and explicit hardware-pending items.
+- [x] Update README and a V1 acceptance guide with exact launch commands, criteria, known limitations and Git baseline.
+- [x] Review the complete diff, fix important review findings and commit logical groups.
+- [ ] Push the branch and open/attach the V1 acceptance PR.
