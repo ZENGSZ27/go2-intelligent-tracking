@@ -40,6 +40,13 @@ def command_motion_statistics(events):
     zeros = 0
     longest = 0.0
     zero_started = None
+    interruptions = []
+
+    def record_interruption(start, end, end_reason):
+        duration = end - start
+        interruptions.append((start, end, duration, end_reason))
+        return duration
+
     max_linear_step, max_angular_step = 0.0, 0.0
     max_continuous_linear, max_continuous_angular = 0.0, 0.0
     previous = None
@@ -50,7 +57,8 @@ def command_motion_statistics(events):
             if zero_started is None:
                 zero_started = timestamp
         elif zero_started is not None:
-            longest = max(longest, timestamp - zero_started)
+            reason = 'motion_resumed' if motion_expected else 'motion_no_longer_expected'
+            longest = max(longest, record_interruption(zero_started, timestamp, reason))
             zero_started = None
         if previous is not None and motion_expected and previous[4]:
             linear_step = math.hypot(vx - previous[1], vy - previous[2])
@@ -63,11 +71,19 @@ def command_motion_statistics(events):
                 max_continuous_angular = max(max_continuous_angular, angular_step)
         previous = (timestamp, vx, vy, wz, motion_expected)
     if zero_started is not None:
-        longest = max(longest, events[-1][0] - zero_started)
+        longest = max(longest, record_interruption(
+            zero_started, events[-1][0], 'end_of_observed_samples'))
+    longest_spans = sorted(interruptions, key=lambda span: span[2], reverse=True)[:10]
     return {
         'expected_motion_samples': expected,
         'zero_motion_ratio': round(zeros / expected, 4) if expected else None,
         'longest_motion_interruption_ms': round(longest * 1000.0, 3),
+        'motion_interruption_count': len(interruptions),
+        'largest_motion_interruptions': [
+            {'start_sec': round(start, 6), 'end_sec': round(end, 6),
+             'duration_ms': round(duration * 1000.0, 3), 'end_reason': reason}
+            for start, end, duration, reason in longest_spans
+        ],
         'max_linear_step_mps': round(max_linear_step, 4),
         'max_angular_step_rps': round(max_angular_step, 4),
         'max_continuous_linear_step_mps': round(max_continuous_linear, 4),

@@ -86,6 +86,7 @@ flowchart LR
 
 ```bash
 # 新环境可以克隆到 WSL 原生文件系统，减少跨盘编译与文件访问开销。
+cd "$HOME"
 git clone --branch fix/v1-acceptance \
   https://github.com/ZENGSZ27/go2-intelligent-tracking.git
 cd go2-intelligent-tracking
@@ -112,41 +113,60 @@ source scripts/env.sh sim
 
 `env.sh` 设置 `PYTHONNOUSERSITE=1` 并优先使用项目虚拟环境，避免用户目录中的 NumPy/OpenCV 覆盖 ROS 依赖。`setup_env.sh --skip-apt --skip-assets` 可复用已配置的依赖与模型。更换机器后应重新确认 CUDA、模型位置与底层工作区路径。
 
-## 5. 启动 V1 仿真
+## 5. 从新终端复现 V1 仿真
 
-先保持目标静止并人工选择，确认传感器、目标和状态正常：
+先完成第 4 节的依赖、权重下载和构建。下面示例假设克隆在 `~/go2-intelligent-tracking`；目录不同时，把每个终端的第一行换成实际路径。所有命令在同一个 WSL2 Ubuntu-22.04 发行版里执行；如果构建时自定义了 `GO2_TRACKING_INSTALL_BASE` 等路径，每个终端都要使用相同的值。
+
+**分支切换后先核对消息版本。** 在每个运行终端加载同一套安装；下方检查应能找到 `uint64 estop_generation`。如果找不到，说明当前 ROS 环境仍引用旧接口。使用新的构建/安装目录按第 4 节全量重建，并重启整套仿真，不能只重启行为节点。
+
+### 终端 A：启动仿真，不自动锁人
 
 ```bash
+cd ~/go2-intelligent-tracking
 source scripts/env.sh sim
+ros2 pkg prefix go2_bringup
+ros2 interface show go2_interfaces/msg/SafetyStatus | grep estop_generation
 ros2 launch go2_bringup tracking_sim.launch.py \
-  world:=tracking_open headless:=true sim_mode:=quadruped \
-  trajectory:=static planner_mode:=v1_safety_zone \
+  world:=tracking_open headless:=true sim_mode:=kinematic \
+  trajectory:=static target_speed_mps:=0.20 planner_mode:=v1_safety_zone \
   perception_backend:=pytorch auto_lock_on_start:=false \
-  enable_gesture:=false enable_dashboard:=false
+  enable_gesture:=false enable_dashboard:=false enable_rviz:=false
 ```
 
-另开终端，进入同一仓库并加载相同环境：
+首次复现优先用 `kinematic`：它验证视觉、融合和控制闭环，不代表四足物理步态。需要看画面可在启动时把 `headless:=false` 或 `enable_rviz:=true` 打开；复测时序建议保持无界面。此入口不启动实机驱动。启动后没有锁定目标时，系统应停在 `IDLE`。
+
+### 终端 B：查看目标、人工锁定
 
 ```bash
+cd ~/go2-intelligent-tracking
 source scripts/env.sh sim
+ros2 topic echo /perception/detections --once
 ros2 run go2_interaction interactive_cli
 ```
 
-CLI 中可输入 `status`、`lock 1`、`start`、`pause`、`resume`、`stop`、`unlock`。`1` 只是示例，应先查看当前检测中的真实 ID；`search` 不属于 V1 允许的恢复方式。自动验收程序会设置运动轨迹、锁定目标并记录结果，手动基础检查则先保持静止目标。
+在检测结果的 `targets` 列表中挑出当前画面里要跟的人，记下对应的 `target_id`。如果第一条消息没有目标，再读一帧。进入 CLI 后输入：
 
-需要 GUI 时设置 `headless:=false`，需要 RViz 时设置 `enable_rviz:=true`。启用网页控制台可设置 `enable_dashboard:=true`，默认端口 8080。控制台和手势不是第一次确认运动链时的必需项。
+```text
+lock 1
+status
+```
 
-常用观察命令：
+这里的 `1` 是示例，必须换成这次检测实际返回的 ID。先确认锁定成功；如果 `status` 仍显示 `IDLE`，输入 `start`，再确认状态变为 `TRACKING`。画面只有一个人时可用 `lock person`；它按类别选目标，不是记住某个人。多人场景应按 ID 锁定。换人时先 `stop`，再锁新 ID。
+
+### 终端 C：让仿真目标移动、观察结果
 
 ```bash
-ros2 topic hz /camera/image_raw
-ros2 topic hz /perception/detections
-ros2 topic echo /perception/target --once
+cd ~/go2-intelligent-tracking
+source scripts/env.sh sim
+ros2 topic pub --once /sim/trajectory_cmd std_msgs/msg/String '{data: straight}'
 ros2 topic echo /behavior/state --once
-ros2 topic echo /safety/status --once
-ros2 topic info /cmd_vel --verbose
-ros2 topic hz /cmd_vel/smooth
+ros2 topic echo /perception/target --once
+ros2 topic hz /cmd_vel_planar
 ```
+
+`straight` 是直线往返，端点会停留后折返；把命令里的 `straight` 换成 `curve` 或 `stop_and_go` 就是曲线或走停。启动后切换轨迹可能使目标位置变化，如已失锁，按终端 B 的步骤重新锁定，不强行恢复旧 ID。确认 `locked_target_id` 正确、`distance_valid: true`，并观察目标移动时仿真跟随。看到话题持续发布不代表速度不为零；稳定性以第 7 节的报告为准。
+
+结束时在终端 B 输入 `stop`（停并解锁），必要时 `pause` 暂停、`resume` 恢复；确认停止后在终端 A 按 Ctrl+C，关闭本次仿真。若多个终端看不到同一套话题，先检查是否使用相同的安装路径、`ROS_DOMAIN_ID` 和 `RMW_IMPLEMENTATION`。普通仿真默认 domain 92。如果检测一直为空，先确认 `/camera/image_raw` 有帧、权重存在且 PyTorch 启动成功；如果能锁定却不动，再检查 `/perception/target` 的距离有效性和 `/safety/status` 的原因，勿关闭保护绕过问题。
 
 ## 6. 分模块测试顺序
 
@@ -184,22 +204,33 @@ ros2 service call /safety/estop go2_interfaces/srv/SafetyEstop \
 ## 7. 自动测试与持续运行验收
 
 ```bash
+cd ~/go2-intelligent-tracking
+
 # 全量构建、单元与 ROS 集成检查；严格要求零失败、错误和跳过。
 bash go2_tests/scripts/run_all_unit_tests.sh
 
-# 默认短跑 V1 基础检查。
-bash go2_tests/scripts/run_v1_acceptance.sh
+# 加载环境后，显式让 Python 使用当前 checkout 的验收代码。
+source scripts/env.sh sim
+export ROS_DOMAIN_ID=94 ROS_LOCALHOST_ONLY=1
+export GAZEBO_MASTER_URI=http://127.0.0.1:11394
+export PYTHONPATH="$PWD/go2_tests:${PYTHONPATH:-}"
+run_v1() { "$GO2_TRACKING_VENV/bin/python" -B -s -m go2_tests.v1_acceptance "$@"; }
 
-# 多次持续运行检查，独立保存结果。
-bash go2_tests/scripts/run_v1_acceptance.sh \
-  --scenario all --duration-sec 60 --repetitions 3 --stability \
-  --output-dir go2_tests/results/my_v1_stability
+# 默认短跑 V1 基础检查（运动学模式）。
+run_v1 --sim-mode kinematic --output-dir "go2_tests/results/v1-quick-$(date +%Y%m%d-%H%M%S)"
 
-# 走停工况。
-bash go2_tests/scripts/run_v1_acceptance.sh \
-  --scenario stop_and_go --duration-sec 60 --stability \
-  --output-dir go2_tests/results/my_v1_stop_and_go
+# 三组按顺序独立复现（在 README 第 5 节的手工仿真已停止后运行）。
+# 显式列出三组：部分分支的 --scenario all 只覆盖直线和曲线。
+stamp="$(date +%Y%m%d-%H%M%S)"
+for scenario in straight curve stop_and_go; do
+  run_v1 \
+    --scenario "$scenario" --sim-mode kinematic \
+    --duration-sec 60 --repetitions 3 --stability \
+    --output-dir "go2_tests/results/v1-${stamp}-${scenario}"
+done
 ```
+
+默认复现在不启用实验补检的情况下运行。对照本文所述的某些 0.20 m/s 补检实验，只有当 `run_v1 --help` 列出 `--target-speed-mps` 后，才在每组追加 `--target-speed-mps 0.20 --padded-redetection`。记录提交 ID（`git rev-parse HEAD`）、本机改动（`git status --short`）、速度、补检开关和每组结果；不同配置之间不要直接比较通过率。
 
 V1 验收入口使用本机隔离 DDS domain（默认 94）和 Gazebo master，只终止自己启动的进程组，不使用全局 `pkill`，不会启动实机驱动。普通仿真环境默认 domain 为 92；手动查看验收运行时的话题，需在 source 环境后设置 `ROS_DOMAIN_ID=94`。
 

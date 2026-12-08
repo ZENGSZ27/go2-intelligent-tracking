@@ -37,6 +37,29 @@ def test_motion_statistics_separate_expected_motion_from_intended_stop():
     ])['max_continuous_linear_step_mps'] == 0.3
 
 
+def test_motion_statistics_preserves_interruption_boundaries_and_gate_value():
+    module = importlib.import_module('go2_tests.motion_metrics')
+    stats = module.command_motion_statistics([
+        (0.0, 0.004, 0.0, 0.0, True),
+        (0.10, 0.005, 0.0, 0.0, True),
+        (0.20, 0.0, 0.0, 0.0, True),
+        (0.45, 0.0, 0.0, 0.0, False),
+        (0.50, 0.0, 0.0, 0.0, False),
+        (0.60, 0.0, 0.0, 0.0, True),
+        (0.67, 0.0, 0.0, 0.0, True),
+    ])
+    assert stats['longest_motion_interruption_ms'] == 250.0
+    assert stats['motion_interruption_count'] == 3
+    spans = stats['largest_motion_interruptions']
+    assert [(s['start_sec'], s['end_sec'], s['duration_ms'], s['end_reason']) for s in spans] == [
+        (0.20, 0.45, 250.0, 'motion_no_longer_expected'),
+        (0.0, 0.10, 100.0, 'motion_resumed'),
+        (0.60, 0.67, 70.0, 'end_of_observed_samples'),
+    ]
+    assert module.command_motion_statistics([(0.0, 0.0, 0.0, 0.0, False)])[
+        'motion_interruption_count'] == 0
+
+
 def test_collector_uses_ground_truth_motion_to_detect_zero_output():
     import rclpy
     from geometry_msgs.msg import PoseStamped, Twist
