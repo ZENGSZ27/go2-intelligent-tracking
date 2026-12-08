@@ -18,6 +18,7 @@ def test_interval_statistics_include_missing_tail_of_observation_window():
     statistics = module.interval_statistics([0.02, 0.04], window_start=0.0, window_end=1.0)
     assert statistics['max_ms'] == 960.0
     assert statistics['observed_hz'] == 2.0
+    assert statistics['largest_gaps'][0] == {'start_sec': 0.04, 'end_sec': 1.0, 'duration_ms': 960.0}
 
 
 def test_motion_statistics_separate_expected_motion_from_intended_stop():

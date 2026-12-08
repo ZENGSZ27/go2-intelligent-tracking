@@ -21,6 +21,8 @@ def interval_statistics(timestamps, window_start=None, window_end=None):
         boundaries.append(window_end)
     intervals = [(b - a) * 1000.0 for a, b in zip(boundaries, boundaries[1:]) if b >= a]
     duration = window_end - window_start if window_start is not None and window_end is not None else 0.0
+    largest_gaps = sorted(((a, b) for a, b in zip(boundaries, boundaries[1:])
+                           if b - a > 0.1), key=lambda pair: pair[1] - pair[0], reverse=True)[:10]
     return {
         'samples': len(timestamps),
         'p95_ms': round(percentile(intervals, 0.95), 3) if intervals else None,
@@ -28,6 +30,8 @@ def interval_statistics(timestamps, window_start=None, window_end=None):
         'max_ms': round(max(intervals), 3) if intervals else None,
         'gaps_over_100ms': sum(value > 100.0 for value in intervals),
         'observed_hz': round(len(observed) / duration, 3) if duration > 0.0 else None,
+        'largest_gaps': [{'start_sec': round(a, 6), 'end_sec': round(b, 6),
+                          'duration_ms': round((b-a)*1000, 3)} for a,b in largest_gaps],
     }
 
 
