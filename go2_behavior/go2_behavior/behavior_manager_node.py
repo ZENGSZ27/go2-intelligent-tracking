@@ -85,6 +85,7 @@ class BehaviorManagerNode(Node):
         self._last_logged_state: Optional[int] = None
         self._last_logged_id: Optional[int] = None
         self._last_safety_estop = False
+        self._last_safety_estop_generation = None
 
         qos_perception = QoSProfile(
             reliability=ReliabilityPolicy.RELIABLE,
@@ -282,6 +283,7 @@ class BehaviorManagerNode(Node):
         self.supervisor.on_safety_status(
             SafetyRecord(
                 estop_active=bool(msg.estop_active),
+                estop_generation=int(msg.estop_generation),
                 safe_to_move=bool(msg.safe_to_move),
                 risk_level=int(msg.risk_level),
                 min_obstacle_distance=float(msg.min_obstacle_distance),
@@ -295,8 +297,10 @@ class BehaviorManagerNode(Node):
             ),
             now,
         )
-        if self._last_safety_estop != bool(msg.estop_active):
+        if (self._last_safety_estop != bool(msg.estop_active)
+                or self._last_safety_estop_generation != msg.estop_generation):
             self._last_safety_estop = bool(msg.estop_active)
+            self._last_safety_estop_generation = msg.estop_generation
             self._on_timer()
 
     def _on_odom(self, msg: Odometry) -> None:

@@ -69,6 +69,7 @@ class SafetyRecord:
     """Lightweight representation of go2_interfaces/SafetyStatus."""
 
     estop_active: bool = False
+    estop_generation: int = 0
     safe_to_move: bool = True
     risk_level: int = 0
     min_obstacle_distance: float = 10.0
@@ -171,6 +172,7 @@ class BehaviorSupervisor:
         self._fused_by_id: Dict[int, TargetRecord] = {}
         self._odom: OdomPose = OdomPose()
         self._safety: SafetyRecord = SafetyRecord()
+        self._last_estop_generation: Optional[int] = None
 
         self._fault_active: bool = False
         self._fault_reason: str = ''
@@ -278,9 +280,14 @@ class BehaviorSupervisor:
         safety.timestamp = float(now) if safety.timestamp <= 0.0 else float(safety.timestamp)
         safety.received = True
         self._safety = safety
+        generation_changed = (
+            safety.estop_generation != self._last_estop_generation
+            and (self._last_estop_generation is not None or safety.estop_generation != 0)
+        )
+        self._last_estop_generation = safety.estop_generation
         # Do not lose a short engage/release pulse between periodic FSM ticks.
         # Latch its state/lock consequences at receipt, before any release arrives.
-        if safety.estop_active:
+        if safety.estop_active or generation_changed:
             self._act_estop(float(now))
 
     def on_detections(self, targets: List[TargetRecord], now: float) -> bool:

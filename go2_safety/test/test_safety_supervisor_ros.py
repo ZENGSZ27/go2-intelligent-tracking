@@ -45,6 +45,23 @@ def _make_isolated_supervisor():
     return SafetySupervisorNode()
 
 
+def test_estop_generation_remains_visible_after_release():
+    from types import SimpleNamespace
+    sup = _make_isolated_supervisor()
+    statuses = []
+    sup.status_pub = SimpleNamespace(publish=statuses.append)
+    try:
+        sup._estop_srv_cb(SafetyEstop.Request(engage=True), SafetyEstop.Response())
+        sup._estop_srv_cb(SafetyEstop.Request(engage=False), SafetyEstop.Response())
+        sup._last_status_mono = 0.0  # Advance past status throttling without sleeping.
+        sup._control_loop()
+        assert [message.estop_active for message in statuses] == [True, False, False]
+        assert [message.estop_generation for message in statuses] == [1, 1, 1]
+    finally:
+        sup.destroy_node()
+        rclpy.shutdown()
+
+
 @pytest.mark.parametrize('ranges,increment', [([], 0.1), ([math.nan] * 10, 0.1),
                                             ([2.0] * 10, 0.0), ([0.0] * 10, 0.1)])
 def test_invalid_scan_does_not_refresh_watchdog_or_replace_obstacle(ranges, increment):

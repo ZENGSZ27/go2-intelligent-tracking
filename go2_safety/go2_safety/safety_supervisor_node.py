@@ -144,6 +144,7 @@ class SafetySupervisorNode(Node):
         self._last_step_mono = time.monotonic()
         self._last_status_mono = 0.0
         self._last_published_sig = None
+        self._estop_generation = 0
 
         cmd_qos = QoSProfile(
             depth=5,
@@ -264,6 +265,7 @@ class SafetySupervisorNode(Node):
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = 'base_footprint'
         msg.estop_active = bool(dec.estop_active)
+        msg.estop_generation = self._estop_generation
         msg.safe_to_move = bool(dec.safe_to_move)
         msg.risk_level = int(dec.risk_level)
         msg.min_obstacle_distance = float(dec.min_obstacle_distance)
@@ -277,6 +279,7 @@ class SafetySupervisorNode(Node):
     def _estop_srv_cb(self, request: SafetyEstop.Request, response: SafetyEstop.Response):
         now_mono = time.monotonic()
         if request.engage:
+            self._estop_generation += 1
             reason = request.reason.strip() if request.reason else 'SERVICE_ESTOP'
             self._logic.engage_estop(reason)
             self.cmd_pub.publish(Twist())

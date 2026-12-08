@@ -26,6 +26,31 @@ def test_estop_state_is_published_at_receipt_without_waiting_for_timer():
         rclpy.shutdown()
 
 
+def test_released_status_with_new_generation_stops_even_without_engage_message():
+    from types import SimpleNamespace
+    from go2_behavior.reid_matcher import TargetRecord
+    rclpy.init()
+    node = BehaviorManagerNode(node_name='test_missed_estop_generation')
+    published = []
+    node._state_pub = SimpleNamespace(publish=published.append)
+    try:
+        node._on_safety_status(SafetyStatus(estop_generation=0))
+        now = node._now_sec()
+        target = TargetRecord(target_id=7, class_name='person', confidence=0.95,
+                              distance=2.0, distance_valid=True, tracking_status=1,
+                              timestamp=now)
+        node.supervisor.on_detections([target], now)
+        assert node.supervisor.handle_set_target_lock(True, 7, '', 0.0, 0.0, now)[0]
+        node._on_timer()
+        assert published[-1].state == BehaviorState.STATE_TRACKING
+        node._on_safety_status(SafetyStatus(estop_active=False, estop_generation=1))
+        assert published[-1].state == BehaviorState.STATE_IDLE
+        assert published[-1].locked_target_id == -1
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
 def test_behavior_heartbeat_continues_when_simulation_clock_is_slow():
     rclpy.init(args=['--ros-args', '-p', 'use_sim_time:=true',
                      '-r', '/clock:=/test_v1_slow_clock',

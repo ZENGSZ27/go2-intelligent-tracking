@@ -65,6 +65,22 @@ def test_brief_estop_pulse_between_ticks_cannot_resume_tracking():
     assert sup.tick(1.04).state == STATE_IDLE
 
 
+def test_missed_estop_edge_is_detected_from_persistent_generation():
+    sup = BehaviorSupervisor(BehaviorConfig())
+    sup.on_safety_status(SafetyRecord(estop_active=False), now=0.9)
+    sup.on_detections([_person(7, now=1.0)], now=1.0)
+    sup.handle_set_target_lock(True, 7, '', 0.0, 0.0, now=1.0)
+    assert sup.tick(1.0).state == STATE_TRACKING
+    released = SafetyRecord(estop_active=False)
+    released.estop_generation = 1
+    sup.on_safety_status(released, now=1.1)
+    stopped = sup.tick(1.1)
+    assert stopped.state == STATE_IDLE and stopped.locked_target_id == -1
+    assert sup.handle_set_tracking_mode('start', now=1.2)[0]
+    sup.on_safety_status(released, now=1.25)
+    assert sup.tick(1.25).state == STATE_TRACKING
+
+
 def _v1_hold_supervisor():
     wall = [10.0]
     sup = BehaviorSupervisor(BehaviorConfig(enable_target_recovery=False),

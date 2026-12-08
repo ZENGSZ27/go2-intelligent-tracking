@@ -2,6 +2,9 @@
 std_msgs/Header header
 
 bool estop_active
+# Changes on each engage and remains published after release, so missed edges
+# cannot silently preserve an upstream tracking lock. Reset also signals restart.
+uint64 estop_generation
 bool safe_to_move
 
 uint8 RISK_NORMAL=0
