@@ -1,6 +1,8 @@
 import math
 import time
 
+import pytest
+
 from geometry_msgs.msg import Twist
 from go2_interfaces.msg import SafetyStatus, TargetState
 from go2_interfaces.srv import SafetyEstop
@@ -41,6 +43,38 @@ def _make_isolated_supervisor():
     ]
     rclpy.init(args=args)
     return SafetySupervisorNode()
+
+
+@pytest.mark.parametrize('ranges,increment', [([], 0.1), ([math.nan] * 10, 0.1),
+                                            ([2.0] * 10, 0.0), ([0.0] * 10, 0.1)])
+def test_invalid_scan_does_not_refresh_watchdog_or_replace_obstacle(ranges, increment):
+    sup = _make_isolated_supervisor()
+    try:
+        valid = LaserScan(angle_min=-0.5, angle_increment=0.1,
+                          range_min=0.15, range_max=15.0, ranges=[0.3] * 10)
+        sup._scan_cb(valid)
+        previous_time = sup._scan_mono
+        previous_metrics = sup._scan_metrics
+        sup._scan_cb(LaserScan(angle_min=-0.5, angle_increment=increment,
+                               range_min=0.15, range_max=15.0, ranges=ranges))
+        assert sup._scan_mono == previous_time
+        assert sup._scan_metrics is previous_metrics
+        assert sup._scan_metrics.front_min_m < 0.46
+    finally:
+        sup.destroy_node()
+        rclpy.shutdown()
+
+
+def test_clear_inf_scan_with_negative_increment_is_valid():
+    sup = _make_isolated_supervisor()
+    try:
+        sup._scan_cb(LaserScan(angle_min=0.5, angle_increment=-0.1,
+                               range_min=0.15, range_max=15.0, ranges=[math.inf] * 10))
+        assert sup._has_scan
+        assert math.isinf(sup._scan_metrics.omni_min_m)
+    finally:
+        sup.destroy_node()
+        rclpy.shutdown()
 
 
 def test_safety_supervisor_ros_watchdogs_estop_and_nan():

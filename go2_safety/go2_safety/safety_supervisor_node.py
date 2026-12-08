@@ -19,6 +19,7 @@ from go2_safety.safety_logic import (
     SafetySupervisorLogic,
     ScanMetrics,
     compute_scan_metrics,
+    is_valid_scan,
 )
 
 
@@ -198,6 +199,11 @@ class SafetySupervisorNode(Node):
             )
 
     def _scan_cb(self, msg: LaserScan) -> None:
+        if not is_valid_scan(msg.ranges, msg.angle_min, msg.angle_increment,
+                             msg.range_min, msg.range_max):
+            self.get_logger().warn('Rejected malformed /scan; freshness not updated',
+                                   throttle_duration_sec=1.0)
+            return
         self._scan_metrics = compute_scan_metrics(
             msg.ranges,
             msg.angle_min,

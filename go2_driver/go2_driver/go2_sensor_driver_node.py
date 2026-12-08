@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import math
 from typing import List
 
 import numpy as np
@@ -69,6 +70,7 @@ class Go2SensorDriverNode(Node):
         self.declare_parameter('cloud_voxel_size', 0.05)
 
         self.declare_parameter('odom_publish_rate_hz', 50.0)
+        self.declare_parameter('sport_state_timeout_sec', 0.50)
         self.declare_parameter('joint_publish_rate_hz', 30.0)
         self.declare_parameter('default_body_height_m', 0.30)
         self.declare_parameter('publish_tf', True)
@@ -104,6 +106,8 @@ class Go2SensorDriverNode(Node):
         self.cloud_voxel_size = float(self.get_parameter('cloud_voxel_size').value)
 
         odom_rate_hz = max(1.0, float(self.get_parameter('odom_publish_rate_hz').value))
+        self.sport_state_timeout_sec = max(
+            0.02, float(self.get_parameter('sport_state_timeout_sec').value))
         joint_rate_hz = max(1.0, float(self.get_parameter('joint_publish_rate_hz').value))
         default_z = float(self.get_parameter('default_body_height_m').value)
         self.publish_tf = bool(self.get_parameter('publish_tf').value)
@@ -111,7 +115,8 @@ class Go2SensorDriverNode(Node):
 
         self._joint_min_dt = 1.0 / joint_rate_hz
         self._last_joint_pub = 0.0
-        self._last_sport_primary_t = 0.0
+        self._last_sport_primary_t = -math.inf
+        self._last_valid_sport_mono = -math.inf
         self._cloud_count = 0
         self._low_count = 0
         self._sport_count = 0
@@ -250,23 +255,33 @@ class Go2SensorDriverNode(Node):
             self.get_logger().info(f'Connected /lowstate (soc={msg.bms_state.soc}%)')
 
     def _sport_primary_cb(self, msg: SportModeState) -> None:
-        self._last_sport_primary_t = time.monotonic()
-        self._handle_sportmode(msg)
+        if self._handle_sportmode(msg):
+            self._last_sport_primary_t = time.monotonic()
 
     def _sport_fallback_cb(self, msg: SportModeState) -> None:
         if (time.monotonic() - self._last_sport_primary_t) < 0.5:
             return
         self._handle_sportmode(msg)
 
-    def _handle_sportmode(self, msg: SportModeState) -> None:
+    def _handle_sportmode(self, msg: SportModeState) -> bool:
+        values = (*msg.position, *msg.velocity, *msg.imu_state.rpy, msg.yaw_speed)
+        if not all(math.isfinite(v) for v in values):
+            self.get_logger().warn('Rejected non-finite SportModeState',
+                                   throttle_duration_sec=1.0)
+            return False
         self.estimator.update_sportmode(msg, self._now_sec())
+        self._last_valid_sport_mono = time.monotonic()
         self._sport_count += 1
         if self._sport_count == 1:
             self.get_logger().info(
                 f'Connected SportModeState (mode={msg.mode}, yaw={self.estimator.yaw:.2f} rad)'
             )
+        return True
 
     def _odom_timer_cb(self) -> None:
+        if (not self.estimator.has_sportstate or
+                time.monotonic() - self._last_valid_sport_mono > self.sport_state_timeout_sec):
+            return
         stamp = self.get_clock().now().to_msg()
         now_sec = stamp.sec + stamp.nanosec * 1e-9
         odom_msg, t_odom, t_base = self.estimator.build_odom_and_tfs(

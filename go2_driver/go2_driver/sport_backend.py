@@ -349,6 +349,8 @@ class SafetyInterlockedSportController:
                 return False
             self.last_api_error = self.backend.damp()
             self.tx_damp_count += 1
+            if self.last_api_error != 0:
+                return False
             self._was_moving = False
             self._estop_stop_sent = True
             return True
@@ -360,6 +362,8 @@ class SafetyInterlockedSportController:
                 return False
             self.last_api_error = self.backend.stop_move()
             self.tx_stop_count += 1
+            if self.last_api_error != 0:
+                return False
             self._was_moving = False
             if self._estop_active:
                 self._estop_stop_sent = True
@@ -412,6 +416,8 @@ class SafetyInterlockedSportController:
             return False, self.last_blocked_reason
         self.last_api_error = self.backend.stop_move()
         self.tx_stop_count += 1
+        if self.last_api_error != 0:
+            return False, f'StopMove(1003) failed (code={self.last_api_error})'
         self._was_moving = False
         return True, f'StopMove(1003) sent (code={self.last_api_error})'
 
@@ -423,7 +429,7 @@ class SafetyInterlockedSportController:
             return False, self.last_blocked_reason
         self.last_api_error = self.backend.balance_stand()
         self.tx_balance_stand_count += 1
-        return True, f'BalanceStand(1002) sent (code={self.last_api_error})'
+        return self.last_api_error == 0, f'BalanceStand(1002) sent (code={self.last_api_error})'
 
     def trigger_damp(self, raise_on_block: bool = False) -> Tuple[bool, str]:
         self._last_cmd = (0.0, 0.0, 0.0)
@@ -434,6 +440,8 @@ class SafetyInterlockedSportController:
             return False, self.last_blocked_reason
         self.last_api_error = self.backend.damp()
         self.tx_damp_count += 1
+        if self.last_api_error != 0:
+            return False, f'Damp(1001) failed (code={self.last_api_error})'
         self._was_moving = False
         return True, f'Damp(1001) sent (code={self.last_api_error})'
 

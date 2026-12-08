@@ -19,6 +19,21 @@ def _make_cfg(**overrides) -> SafetyConfig:
     return cfg
 
 
+def test_minimum_valid_scan_range_remains_an_obstacle():
+    metrics = compute_scan_metrics([0.15], 0.0, 0.1, 0.15, 15.0, _make_cfg())
+    assert metrics.front_min_m == 0.15
+
+
+def test_explicit_zero_stops_immediately_without_slew_tail():
+    sup = SafetySupervisorLogic(_make_cfg(require_scan=False))
+    sup.on_command_received(1.0, 0.2, 0.1, 0.3)
+    moving = sup.evaluate(1.01, 1.0, 0.0, False, ScanMetrics())
+    assert moving.vx > 0.0
+    sup.on_command_received(1.02, 0.0, 0.0, 0.0)
+    stopped = sup.evaluate(1.03, 0.02, 0.0, False, ScanMetrics())
+    assert (stopped.vx, stopped.vy, stopped.wz) == (0.0, 0.0, 0.0)
+
+
 def test_200ms_command_watchdog_zeros_output():
     cfg = _make_cfg(require_scan=False)
     sup = SafetySupervisorLogic(cfg)

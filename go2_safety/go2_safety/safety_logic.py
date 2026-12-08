@@ -114,6 +114,19 @@ def _update_hysteresis_latch(
     return dist_m < trigger_m
 
 
+def is_valid_scan(ranges, angle_min, angle_increment, range_min, range_max) -> bool:
+    """Reject unusable scans; +inf is a legitimate no-return measurement."""
+    if not ranges or not all(math.isfinite(v) for v in
+                             (angle_min, angle_increment, range_min, range_max)):
+        return False
+    if abs(angle_increment) < 1e-9 or range_min < 0.0 or range_max <= range_min:
+        return False
+    if not math.isfinite(angle_min + (len(ranges) - 1) * angle_increment):
+        return False
+    return any(r == math.inf or (math.isfinite(r) and range_min <= r <= range_max)
+               for r in ranges)
+
+
 def compute_scan_metrics(
     ranges: Sequence[float],
     angle_min: float,
@@ -134,7 +147,7 @@ def compute_scan_metrics(
     ceil_m = range_max if (math.isfinite(range_max) and range_max > floor_m) else math.inf
 
     for i, r in enumerate(ranges):
-        if not math.isfinite(r) or r <= floor_m or r >= ceil_m:
+        if not math.isfinite(r) or r < floor_m or r <= cfg.scan_noise_floor_m or r > ceil_m:
             continue
         ang = _wrap_angle(angle_min + i * angle_increment)
         if r < metrics.omni_min_m:
@@ -398,6 +411,10 @@ class SafetySupervisorLogic:
                 lidar_fusion_fallback=fusion_fallback,
                 active_reason=reason,
             )
+
+        # An explicit stop must not acquire a second slew tail after the smoother.
+        if self._last_cmd == (0.0, 0.0, 0.0):
+            self.reset_velocity()
 
         # 5. Active command processing: bounds, directional stop cones, slowdown, slew.
         raw_vx, raw_vy, raw_wz = self._last_cmd

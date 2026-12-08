@@ -264,7 +264,7 @@ inline ArbiterDecision arbitrateSmootherInput(const SmootherSourceInput& in) {
   if (in.require_behavior_state) {
     if (!in.has_behavior || in.behavior_age_sec > in.behavior_timeout_sec) {
       out.force_zero_target = true;
-      out.hard_zero_immediate = false;
+      out.hard_zero_immediate = true;
       out.timed_out = true;
       out.reason = in.has_behavior ? "BEHAVIOR_TIMEOUT" : "NO_BEHAVIOR_STATE";
       return out;
@@ -285,7 +285,7 @@ inline ArbiterDecision arbitrateSmootherInput(const SmootherSourceInput& in) {
     if (in.behavior_state == behavior_state::STATE_IDLE ||
         in.behavior_state == behavior_state::STATE_PAUSED) {
       out.force_zero_target = true;
-      out.hard_zero_immediate = false;
+      out.hard_zero_immediate = true;
       out.timed_out = false;
       out.reason = (in.behavior_state == behavior_state::STATE_IDLE)
                        ? "BEHAVIOR_IDLE"
@@ -319,6 +319,7 @@ inline ArbiterDecision arbitrateSmootherInput(const SmootherSourceInput& in) {
   }
 
   out.force_zero_target = true;
+  out.hard_zero_immediate = true;
   out.timed_out = true;
   out.active_source = "NONE";
   out.reason = "CMD_WATCHDOG_TIMEOUT";
