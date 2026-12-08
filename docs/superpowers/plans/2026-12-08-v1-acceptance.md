@@ -34,4 +34,4 @@
 - [x] Run full build/unit tests, ROS integration checks and applicable Gazebo scenarios; publish measured results with environment/commit metadata and explicit hardware-pending items.
 - [x] Update README and a V1 acceptance guide with exact launch commands, criteria, known limitations and Git baseline.
 - [x] Review the complete diff, fix important review findings and commit logical groups.
-- [ ] Push the branch and open/attach the V1 acceptance PR.
+- [x] Push the branch and open/attach the V1 acceptance PR: https://github.com/ZENGSZ27/go2-intelligent-tracking/pull/1
