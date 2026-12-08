@@ -122,7 +122,8 @@ def main(argv=None):
         git_command = [windows_git, '-C', windows_root]
         source_commit = subprocess.check_output([*git_command, 'rev-parse', 'HEAD'], text=True).strip()
     source_dirty = bool(subprocess.check_output(
-        [*git_command, 'status', '--porcelain'], text=True).strip())
+        [*git_command, 'status', '--porcelain', '--', '.', ':!go2_tests/results/**'],
+        text=True).strip())
     scenarios = []
     rclpy.init()
     try:

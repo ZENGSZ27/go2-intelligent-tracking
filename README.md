@@ -2,6 +2,13 @@
 
 ROS 2 Humble system for autonomous target detection, Camera-LiDAR 3D tracking, occlusion re-identification, local obstacle avoidance, hand-gesture interaction, and real-time web supervision on **Unitree Go2 EDU** (Gazebo Classic 11 simulation, MuJoCo step-sim, and physical hardware via Unitree SDK2).
 
+**V1 acceptance baseline:** Select `planner_mode:=v1_safety_zone` in `tracking_real.launch.py` or `tracking_sim.launch.py`. V1 now stops and unlocks on target loss, without prediction/search or automatic ReID switching; explicit operator restart is required. Hardware transmission remains locked by default. See [V1 acceptance and hardware tests](docs/V1_ACCEPTANCE_GUIDE.md) and [separate V1 results](go2_tests/results/v1/benchmark_report.md).
+
+```bash
+bash go2_tests/scripts/run_all_unit_tests.sh
+bash go2_tests/scripts/run_v1_acceptance.sh
+```
+
 ---
 
 ## 1. System Versions & Capabilities
@@ -109,7 +116,7 @@ bash go2_intelligent_tracking/go2_tests/scripts/run_e2e_benchmarks.sh --scenario
 - **WSL2 Simulation, Real-Robot Deployment, Calibration & Tuning**: [DEPLOYMENT_AND_CALIBRATION_GUIDE.md](docs/DEPLOYMENT_AND_CALIBRATION_GUIDE.md)
 - **Quantitative Benchmark Report**: [benchmark_report.md](go2_tests/results/benchmark_report.md) / `go2_tests/results/benchmark_report.json`
 
-### Summary of Final Verified Metrics (`2026-12-08`)
+### Historical Full-Stack Metrics Before V1 Acceptance Changes (`2026-12-08`)
 - **Workspace Build & Unit Tests (`run_all_unit_tests.sh`)**: `14/14` ROS 2 packages built cleanly (`12.8 s`); `136/136` `colcon test` checks passed (`129` unique unit tests across `12` tested packages + workspace contracts, `0` failures / `0` errors / `0` skipped).
 - **Standalone GPU Visual Perception (`1280x720`, RTX 4060 Laptop)**: `50.81 FPS` (PyTorch `yolov8n.pt` + ByteTrack + ReID) and `54.29 FPS` (ONNX `yolov8n.onnx`).
 - **Full-Stack Headless Gazebo E2E (`run_e2e_benchmarks.sh --scenario all`)**: **5/10 scenarios passed** (`~48 Hz` control rate, `30–50 ms` perception-to-control latency):

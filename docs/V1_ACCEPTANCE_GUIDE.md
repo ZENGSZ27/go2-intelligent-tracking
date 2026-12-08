@@ -1,0 +1,94 @@
+# V1 验收与实机分项测试
+
+V1 的验收范围是可见人体目标的检测、相机/L1 测距融合、距离与方位跟随、速度平滑、安全区减速停车，以及手动锁定、暂停、恢复、停止和急停。选择 `planner_mode:=v1_safety_zone` 后，行为节点自动设置 `enable_target_recovery=false`：目标从最新检测中消失或检测流超时，立即在行为决策中停车解锁，不采用旧融合缓存继续追踪，不预测移动、不搜索、不自动换人。恢复可见后需要操作者重新锁定或开始。
+
+本轮验证分为软件单测、真实 ROS 节点链路、Gazebo 和物理机器人四层。前三层的通过不等于物理机器人验收通过。原始全栈 `5/10` 报告保留在 `go2_tests/results/benchmark_report.*`，独立 V1 报告位于 `go2_tests/results/v1/benchmark_report.*`。
+
+## 1. 构建与软件验收
+
+所有命令在 WSL2 `Ubuntu-22.04` 执行。仓库目录名称可自行选择，脚本按自身位置解析工作区。
+
+```bash
+cd /path/to/go2_intelligent_tracking
+bash go2_tests/scripts/run_all_unit_tests.sh
+bash go2_tests/scripts/run_v1_acceptance.sh
+```
+
+`run_all_unit_tests.sh` 构建全部 14 个包并校验零失败、零错误、零跳过。新增测试包括：
+
+- 暂停、停止、急停、行为/命令超时在平滑器中复位为零；最终安全监督收到全零输入后不会再产生减速尾波。
+- StopMove/Damp 非零返回码不标记停车成功；保留待停车状态并在后续控制周期重试，操作服务报告失败。
+- 空扫描、全 NaN、全无效距离、无效角增量不能刷新扫描看门狗，也不能清除前一次障碍信息。合法全 `+inf` 和负角增量仍受支持。
+- 原始 SportModeState 未初始化或超过 `sport_state_timeout_sec=0.50` 秒时，停止发布 `/odom` 和动态 TF，不给旧反馈重新打时间戳；有效状态恢复后继续发布。
+- V1 使用原始检测与融合数据双源测试目标丢失，验证禁止旧融合缓存恢复跟踪；V2/V3 默认恢复策略保持开启。
+- `test_v1_control_chain.py` 启动真实行为、控制、V1 规划、平滑和安全节点，用隔离话题及合成传感器验证跟随、暂停/恢复、障碍停车、停止解锁、失目标、急停和两类看门狗。该测试不启动硬件驱动。
+
+V1 Gazebo 脚本固定采用真实 PyTorch 检测、CHAMP 四足模式、V1 规划器与关闭恢复的行为策略，只启动仿真入口。使用独立 DDS domain（默认 94）、本地通信和 Gazebo master（默认端口 11394），只清理自身启动的进程组，不使用全局 `pkill`。环境变量 `GO2_V1_TEST_DOMAIN_ID` 和 `GO2_V1_GAZEBO_MASTER_URI` 可用于避开其他仿真。
+
+| Gazebo 指标 | 直线跟随 | 曲线跟随 |
+|---|---|---|
+| 有效仿真窗口 | ≥14.9 秒，≥500 个采样 | 同左 |
+| 跟踪状态占比 | ≥85% | ≥90% |
+| 平均融合距离跟随误差 | <0.35 m | <0.40 m |
+| 位移 | ≥1.5 m | ≥1.5 m |
+| 最终控制输出频率 | ≥35 Hz | ≥35 Hz |
+| 平均图像接收到最终命令延迟 | >0 且 <100 ms | 同左 |
+| 几何碰撞采样 / 净空 | 0 / >0 m | 同左 |
+| 仿真相机处理能力 | ≥8 FPS，检测/相机计数比≥90% | 同左 |
+| 状态及发布权 | 不进入预测/搜索；`/cmd_vel` 仅安全节点发布 | 同左 |
+
+8 FPS 是无头 Gazebo 软件渲染环境的测试门槛，不能代替实机相机/感知性能验收。检测与相机计数比是吞吐近似，不代表逐帧零丢帧。延迟为采样平均值，不能代替峰值或 P95 延迟。碰撞采样由机器人/障碍几何净空计算，不是独立物理接触事件数。
+
+## 2. 真实传感器预检：禁止运动发送
+
+每个终端先加载同一套 `real` 环境，网卡按实际连接修改：
+
+```bash
+export GO2_REAL_IFACE=eth0
+source scripts/env.sh real
+
+ros2 launch go2_bringup tracking_real.launch.py \
+  net_iface:="$GO2_REAL_IFACE" domain_id:=0 \
+  planner_mode:=v1_safety_zone use_sim_time:=false \
+  allow_hardware_tx:=false dry_run:=false \
+  auto_lock_on_start:=false enable_gesture:=false enable_dashboard:=true
+```
+
+确认以下项目后再做运动测试：
+
+1. 原始 `/utlidar/cloud`、`/lowstate`、`/lf/sportmodestate`（或 `/sportmodestate`）持续更新；不能仅凭转换后的话题名称或频率判断连接成功。
+2. `/camera/image_raw` 是真实现场画面，`/camera/camera_info` 匹配实机标定；相机模式不是 `mock`。
+3. `/lidar/points`、`/scan` 和 TF 的前后/左右方向正确，地面高度合理。用卷尺检查 1.5、2、3 米处人体测距与方位；完成相机和雷达外参校验。
+4. `ros2 param get /behavior_manager_node enable_target_recovery` 返回 `false`；`ros2 param get /local_planner_node planner_mode` 返回 `v1_safety_zone`。
+5. `/driver/sport_status` 中 `allow_hardware_tx=false`，运动发送计数为零。执行 CLI 锁定、暂停、恢复、停止、急停，观察 `/behavior/state`、`/tracking/cmd_vel`、`/control/cmd_vel` 和 `/cmd_vel`。
+
+CLI 可直接运行 `ros2 run go2_interaction interactive_cli`，依次输入 `lock person`、`pause`、`resume`、`stop`、`estop preflight`、`release preflight` 和 `status`。
+
+## 3. 低速运动与安全验收：硬件待验证
+
+实际平台应为 Go2 EDU；Go2-W 需要先核对模型和驱动适配。首次运动在平整空旷地面进行，机器人正常站立，另有操作者持物理遥控器。按实际设备厂商要求进行准备；软件急停不能替代物理控制手段。
+
+首次可将 `go2_control/config/control_params_real.yaml` 两个节点的 `vx_max` 降到 `0.10`、`wz_max` 降到 `0.20`，重启后通过 `ros2 param get` 确认生效。结束只读启动进程，重新运行上面的实机命令，仅在完成预检后显式设置 `allow_hardware_tx:=true`。保持 `auto_lock_on_start:=false`，启动后先确认 IDLE，再手动锁定。
+
+| 验收动作 | 期望结果 | 记录 |
+|---|---|---|
+| 人在前方约 2 m 静止 | 低速靠近，在参考跟随距离 1.20 m 附近停稳 | 稳态距离误差、速度 |
+| 人缓慢直行，再停止 | 能跟随并停稳，无持续前冲 | 距离误差、实际停车时间 |
+| 人小幅左右移动 | 转向符号正确，无明显来回摆动 | 方位误差、角速度 |
+| pause / resume / stop | 暂停命令归零；恢复需手动；stop 后 IDLE 且解锁 | 指令与里程计停车延迟 |
+| 目标离开画面 | 停车、IDLE、解锁，回到画面不自动启动 | 最新检测、状态、速度时间戳 |
+| 前方静止纸箱 | 安全区内减速停车，不要求主动绕行 | 雷达距离、净空、实际停止距离 |
+| 软件与物理急停 | 分别验证运动停止及恢复流程 | 软件指令与实际运动分开记录 |
+| 原始传感器/上游指令中断 | 对应看门狗触发并停止 | 配置阈值 500/200 ms 与实测延迟 |
+
+断流故障先在运动锁定状态完成，再在受控低速条件复核。最终 `/cmd_vel` 的唯一发布者必须为 `safety_supervisor_node`，不要向它直接注入运动命令。
+
+SDK2 后端返回成功码不等于已测得机器人实际停止；必须同时检查物理运动。ROS2 SportRequest 后端的返回 `0` 当前仅表示本地消息发送，没有机器人 API 应答确认。本项目尚未完成实机链路、图传、标定、步态和地面验收。
+
+## 4. Git 与验收记录
+
+- 历史基线：`d2009e5`，原始全栈报告及 `main` 保留。
+- 本轮修改：`fix/v1-acceptance`，分逻辑提交代码、回归测试、验收入口和文档，供 PR 评审。
+- Gazebo JSON 报告记录源提交、源码是否有未提交修改、DDS domain、规划模式、真实检测后端和 `physical_hardware_tested=false`。
+- 单测数量包含 CTest 包装项；同时报告独立用例数，不能将两种计数相加。
+- 物理验收需另行填写机器人型号、固件、网卡、相机内参、外参版本、速度限制和 rosbag 路径。软件测试通过后仍标为“实机待验证”。
