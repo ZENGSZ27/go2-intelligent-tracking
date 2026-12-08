@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import signal
+import shutil
 import subprocess
 import sys
 
@@ -114,8 +115,8 @@ def main(argv=None):
     except subprocess.CalledProcessError:
         # A Windows-created worktree stores Windows paths in its .git pointer.
         # Query it through Windows Git when invoked from WSL, without rewriting it.
-        windows_git = '/mnt/c/Program Files/Git/cmd/git.exe'
-        if not Path(windows_git).is_file():
+        windows_git = shutil.which('git.exe')
+        if windows_git is None:
             raise RuntimeError('Cannot resolve Git metadata for this checkout')
         windows_root = subprocess.check_output(['wslpath', '-w', os.getcwd()], text=True).strip()
         git_command = [windows_git, '-C', windows_root]
