@@ -45,6 +45,8 @@ V1 Gazebo 脚本固定采用真实 PyTorch 检测、CHAMP 四足模式、V1 规�
 
 每个终端先加载同一套 `real` 环境，网卡按实际连接修改：
 
+参考此前项目6（`nitree/go2_gesture`）的接线经验，先执行 `ip -4 route get 192.168.123.161`，把输出中 `dev` 后的名称填入 `GO2_REAL_IFACE`。之前接线曾从 `eth0` 变为 `eth2`，不要照搬旧名称。路由结果只用于选网卡，不能代替原始传感器与现场画面的确认。
+
 ```bash
 export GO2_REAL_IFACE=eth0
 source scripts/env.sh real
@@ -65,6 +67,23 @@ ros2 launch go2_bringup tracking_real.launch.py \
 5. `/driver/sport_status` 中 `allow_hardware_tx=false`，运动发送计数为零。执行 CLI 锁定、暂停、恢复、停止、急停，观察 `/behavior/state`、`/tracking/cmd_vel`、`/control/cmd_vel` 和 `/cmd_vel`。
 
 CLI 可直接运行 `ros2 run go2_interaction interactive_cli`，依次输入 `lock person`、`pause`、`resume`、`stop`、`estop preflight`、`release preflight` 和 `status`。
+
+### 参考项目6分开测试手势
+
+项目6源码位于此前本地 `E:/AI-AGENT/CODEX-PROJECT/nitree/go2_gesture`。它使用 SDK2 VideoClient 采集 JPEG，MediaPipe 识别后按保持时间触发独立动作。本项目沿用其连续保持、断帧重置与一次触发的思路：相邻手势样本超过 `max_frame_gap_sec=0.75` 秒时重新开始计时，断流期间不累积保持时间；断流重连也不能跳过 `cooldown_sec`。V1 默认保持时间仍为 1 秒，可通过 `hold_sec:=5.0` 使用项目6的五秒保持习惯。
+
+先在上面的运动锁定启动中保持 `enable_gesture:=false`，另开加载相同 `real` 环境的终端，只测试识别与输出：
+
+```bash
+ros2 run go2_interaction gesture_node --ros-args \
+  -p detector_backend:=mediapipe -p auto_dispatch_services:=false \
+  -p hold_sec:=1.0 -p max_frame_gap_sec:=0.75 \
+  -r /perception/gesture:=/test/gesture_preview
+```
+
+观察 `ros2 topic echo /test/gesture_preview`：握拳为停止，张掌为暂停，拇指向上为开始/恢复，食指指向为选择目标。检查连续保持只触发一次，手放下后可以重新触发；遮断视频超过 0.75 秒后，重新看到手的首帧不能立即触发。这个预览话题不会送入行为节点。识别通过后结束预览进程，再在运动仍锁定时以 `enable_gesture:=true` 启动完整栈，观察行为、速度与安全状态；完成两层验证后才进入实际运动验收。
+
+项目6的坐下、打招呼、比心映射不适用于 V1 跟随。本项目手势通过行为节点及安全仲裁生效，不能同时运行项目6的 `gesture.py --control`，以免产生第二个 SDK 运动控制源。项目6的历史成功记录也不能代替本项目相机、SDK 后端与实机动作的重新验证。
 
 ## 3. 低速运动与安全验收：硬件待验证
 

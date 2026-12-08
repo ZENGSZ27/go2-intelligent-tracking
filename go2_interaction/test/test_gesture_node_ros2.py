@@ -150,6 +150,29 @@ def test_gesture_node_ros2_publish_and_service_dispatch():
         rclpy.shutdown()
 
 
+def test_gesture_node_requires_fresh_hold_after_frame_stall():
+    from rclpy.parameter import Parameter
+
+    rclpy.init()
+    node = GestureRecognitionNode(
+        node_name='test_gesture_frame_stall',
+        parameter_overrides=[
+            Parameter('detector_backend', value='mock'),
+            Parameter('hold_sec', value=0.2),
+            Parameter('max_frame_gap_sec', value=0.3),
+        ],
+    )
+    try:
+        points = _make_pts((4,), thumb_pos=(0.44, 0.52))
+        assert not node.process_landmarks(points, now=1.0).triggered
+        recovered = node.process_landmarks(points, now=2.0)
+        assert not recovered.triggered and recovered.hold_duration == 0.0
+        assert node.process_landmarks(points, now=2.25).triggered
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
 def test_gesture_node_mediapipe_camera_image_pipeline():
     import mediapipe  # noqa: F401 - verifies real MediaPipe backend inside go2_tracking_venv
     from rclpy.parameter import Parameter

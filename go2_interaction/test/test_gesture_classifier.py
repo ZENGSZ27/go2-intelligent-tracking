@@ -113,6 +113,7 @@ def test_hold_decider_anti_flicker_cooldown_and_retrigger():
     # New gesture (Open Palm) before cooldown expires (1.05 + 1.50 = 2.55) waits for cooldown
     palm = classify_hand_gesture(_make_hand((4, 8, 12, 16, 20), thumb_pos=(0.35, 0.66)), 0.95, cfg)
     assert not dec.update(palm, now=2.10).triggered
+    assert not dec.update(palm, now=2.60).triggered
     # At 3.15s (held=1.05 >= 1.0, 3.15 - 1.05 = 2.10 >= 1.5) -> triggers cleanly
     d_palm = dec.update(palm, now=3.15)
     assert d_palm.triggered is True and d_palm.gesture_code == GESTURE_PAUSE
@@ -121,7 +122,32 @@ def test_hold_decider_anti_flicker_cooldown_and_retrigger():
 def test_hold_decider_5s_legacy_option():
     dec = GestureHoldDecider(hold_sec=5.0, cooldown_sec=1.5, flicker_grace_sec=0.25)
     fist = classify_hand_gesture(_make_hand(()), 0.95)
-    assert not dec.update(fist, now=0.0).triggered
+    for step in range(10):
+        assert not dec.update(fist, now=step * 0.5).triggered
     assert not dec.update(fist, now=4.9).triggered
     d5 = dec.update(fist, now=5.05)
     assert d5.triggered is True and d5.gesture_code == GESTURE_STOP
+
+
+def test_frame_gap_restarts_hold_without_counting_unobserved_time():
+    dec = GestureHoldDecider(hold_sec=1.0, cooldown_sec=1.5)
+    thumb_up = classify_hand_gesture(_make_hand((4,), thumb_pos=(0.44, 0.52)), 0.95)
+    assert not dec.update(thumb_up, now=0.0).triggered
+    assert not dec.update(thumb_up, now=0.4).triggered
+    resumed = dec.update(thumb_up, now=2.0)
+    assert not resumed.triggered
+    assert resumed.hold_duration == 0.0
+    assert not dec.update(thumb_up, now=2.5).triggered
+    assert dec.update(thumb_up, now=3.05).triggered
+    assert not dec.update(thumb_up, now=3.2).triggered
+
+
+def test_reconnecting_camera_does_not_bypass_cooldown():
+    dec = GestureHoldDecider(hold_sec=0.2, cooldown_sec=1.5)
+    thumb_up = classify_hand_gesture(_make_hand((4,), thumb_pos=(0.44, 0.52)), 0.95)
+    assert not dec.update(thumb_up, now=0.0).triggered
+    assert dec.update(thumb_up, now=0.25).triggered
+    reset = dec.update(thumb_up, now=1.05)
+    assert not reset.triggered and reset.hold_duration == 0.0
+    assert not dec.update(thumb_up, now=1.30).triggered
+    assert dec.update(thumb_up, now=1.80).triggered

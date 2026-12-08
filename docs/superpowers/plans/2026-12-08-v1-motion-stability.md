@@ -12,9 +12,16 @@
 
 ## Work
 
-- [ ] Add failing low-speed and sampled-output continuity tests; correct the smoother at the reproduced source, then verify regular and safety-stop tests.
-- [ ] Instrument command/behavior receipt intervals, timing percentiles, motion continuity and unexpected stop events during the measured window.
-- [ ] Investigate scheduling/clock and callback freshness causes using captured data, and add focused regression tests before fixes.
+- [x] Add failing low-speed and sampled-output continuity tests; correct the smoother at the reproduced source, then verify regular and safety-stop tests.
+- [x] Instrument command/behavior receipt intervals, timing percentiles, motion continuity and unexpected stop events during the measured window.
+- [x] Investigate scheduling/clock and callback freshness causes using captured data, and add focused regression tests before fixes.
 - [ ] Run sustained straight, curved and stop/start workloads, with multiple runs and separate evidence for normal motion and mandated safety stops.
 - [ ] Review changes, run the complete suite, update PR #1 and keep candidate tags reproducible.
-- [ ] Validate actual robot motion when hardware and authorization are available; do not infer it from simulated command smoothness.
+- Physical robot validation is a separate follow-up: the user confirmed no robot is connected and requested software/simulation optimization first.
+
+## Project 6 reference requested by the user
+
+Reviewed `E:/AI-AGENT/CODEX-PROJECT/nitree/go2_gesture` and the earlier chat “继续项目6实验”. The useful integration lessons are to restart gesture holds after a frame gap, fire once per continuous hold, choose the robot-facing interface from the route rather than assuming `eth0`, and validate camera recognition before enabling motion. Retain V1's start/pause/stop/select semantics and its single safety command authority; project 6's Sit/Hello/Heart actions are not target-following commands.
+
+- [x] Reproduce the stale-hold trigger after camera silence; port the 0.75 s frame-gap reset and retain cooldown, with pure and ROS node regression tests.
+- [ ] Document the reference and the staged sensor-only/gesture/command-chain checks.

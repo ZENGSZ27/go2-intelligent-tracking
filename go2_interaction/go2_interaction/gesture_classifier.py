@@ -58,6 +58,7 @@ class GestureConfig:
     hold_sec: float = 1.0
     cooldown_sec: float = 1.5
     flicker_grace_sec: float = 0.25
+    max_frame_gap_sec: float = 0.75
     thumb_up_min_dy_ratio: float = 0.40
     thumb_up_aspect_ratio: float = 0.85
     allow_thumb_in_pointing: bool = False
@@ -257,10 +258,14 @@ class GestureHoldDecider:
         hold_sec: float = 1.0,
         cooldown_sec: float = 1.5,
         flicker_grace_sec: float = 0.25,
+        max_frame_gap_sec: float = 0.75,
     ) -> None:
         self.hold_sec = float(hold_sec)
         self.cooldown_sec = float(cooldown_sec)
         self.flicker_grace_sec = float(flicker_grace_sec)
+        self.max_frame_gap_sec = float(max_frame_gap_sec)
+        if not math.isfinite(self.max_frame_gap_sec) or self.max_frame_gap_sec <= 0.0:
+            raise ValueError('max_frame_gap_sec must be finite and positive')
 
         self.active_code: int = GESTURE_NONE
         self.active_name: str = GESTURE_NAMES[GESTURE_NONE]
@@ -268,6 +273,7 @@ class GestureHoldDecider:
         self.mismatch_since: Optional[float] = None
         self.fired_in_hold: bool = False
         self.last_trigger_time: float = -1e9
+        self.last_sample_time: Optional[float] = None
         self._last_point: Tuple[float, float] = (0.0, 0.0)
 
     def reset(self) -> None:
@@ -277,11 +283,19 @@ class GestureHoldDecider:
         self.hold_start_time = 0.0
         self.mismatch_since = None
         self.fired_in_hold = False
+        self.last_sample_time = None
         self._last_point = (0.0, 0.0)
 
     def update(self, classification: HandClassification, now: float) -> HoldDecision:
         """Advance hold timer with flicker grace and return edge-triggered decision."""
         now = float(now)
+        if self.last_sample_time is not None and (
+            now < self.last_sample_time or now - self.last_sample_time > self.max_frame_gap_sec
+        ):
+            # As in project 6, a disconnected camera cannot prove a held gesture.
+            # Keep last_trigger_time so reconnecting does not bypass the cooldown.
+            self.reset()
+        self.last_sample_time = now
         code = int(classification.gesture_code)
 
         if code != GESTURE_NONE:
