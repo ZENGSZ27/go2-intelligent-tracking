@@ -44,6 +44,7 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument('use_ultralytics_tracker', default_value='true'),
         DeclareLaunchArgument('short_gap_reassociation_sec', default_value='0.0'),
+        DeclareLaunchArgument('enable_padded_redetection', default_value='false'),
         Node(
             package='go2_perception',
             executable='yolo_bytetrack_node',
@@ -59,6 +60,7 @@ def generate_launch_description():
                     'publish_debug_image': LaunchConfiguration('publish_debug_image'),
                     'use_ultralytics_tracker': LaunchConfiguration('use_ultralytics_tracker'),
                     'short_gap_reassociation_sec': LaunchConfiguration('short_gap_reassociation_sec'),
+                    'enable_padded_redetection': LaunchConfiguration('enable_padded_redetection'),
                 },
             ],
         ),

@@ -117,6 +117,7 @@ def build_core_perception_fusion_behavior(
     publish_debug_image: bool,
     auto_lock_on_start: bool,
     enable_target_recovery: bool = True,
+    enable_padded_redetection: bool = False,
 ) -> List:
     sim_time_str = bool_str(use_sim_time)
     model_path = resolve_perception_model_path(perception_backend)
@@ -132,6 +133,7 @@ def build_core_perception_fusion_behavior(
                 'publish_debug_image': bool_str(publish_debug_image),
                 'use_ultralytics_tracker': 'true',
                 'short_gap_reassociation_sec': '0.0' if enable_target_recovery else '0.2',
+                'enable_padded_redetection': bool_str(enable_padded_redetection),
             },
         ),
         include_launch(

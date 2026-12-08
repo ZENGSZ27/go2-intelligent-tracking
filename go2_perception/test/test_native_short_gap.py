@@ -96,3 +96,23 @@ def test_native_weak_box_cannot_choose_between_two_recent_lost_ids(monkeypatch):
     weak = boxes(.30)
     weak.data[:, [0, 2]] += 15
     assert len(tracker.update(weak)) == 0
+
+
+def test_recent_measurements_expire_and_secondary_pass_cannot_spawn_ids(monkeypatch):
+    clock = [10.0]
+    monkeypatch.setattr(time, 'monotonic', lambda: clock[0])
+    tracker = make_tracker()
+    assert len(tracker.update(boxes(.85), allow_new_tracks=False)) == 0
+    assert tracker.tracker.args.new_track_thresh == .50
+    tracker.update(boxes(.85))
+    tracker.update(boxes(.85))
+    assert len(tracker.recent_targets()) == 1
+    clock[0] += .201
+    assert tracker.recent_targets() == []
+    clock[0] += .1
+    tracker.update(boxes(.85))
+    assert len(tracker.recent_targets()) == 1
+    far = boxes(.95)
+    far.data[:, [0,2]] += 500
+    assert len(tracker.update(far, allow_new_tracks=False)) == 0
+    assert tracker.tracker.args.new_track_thresh == .50

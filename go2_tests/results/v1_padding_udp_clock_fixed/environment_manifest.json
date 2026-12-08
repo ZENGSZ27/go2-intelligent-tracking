@@ -1,0 +1,9 @@
+{
+  "source_commit": "82da51b",
+  "source_dirty": true,
+  "enable_padded_redetection": true,
+  "native_clock_fix": true,
+  "transport": "UDPv4 loopback only; 8 MiB send/receive buffers",
+  "default_configuration_adopted": false,
+  "hardware_connected": false
+}

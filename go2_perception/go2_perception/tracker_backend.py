@@ -48,6 +48,7 @@ class PerceptionConfig:
     tracker_config: str = 'config/bytetrack_go2.yaml'
     use_ultralytics_tracker: bool = True
     short_gap_reassociation_sec: float = 0.0
+    enable_padded_redetection: bool = False
     track_high_thresh: float = 0.45
     track_low_thresh: float = 0.15
     new_track_thresh: float = 0.50
@@ -235,7 +236,18 @@ class PyTorchUltralyticsBackend(DetectorTrackerBackend):
             if not results:
                 return []
             detections = results[0].boxes.cpu().numpy()
-            tracks = self._short_gap_tracker.update(detections, frame_bgr)
+            added = False
+            if self.cfg.enable_padded_redetection:
+                from ultralytics.engine.results import Boxes
+                from go2_perception.padded_redetection import padded_redetection
+                def infer_padded(padded):
+                    return self._model.predict(**{**kwargs, 'source': padded})[0].boxes.data.cpu().numpy()
+                data, added = padded_redetection(
+                    frame_bgr, detections.data, self._short_gap_tracker.recent_targets(),
+                    infer_padded, min_score=self.cfg.conf_thresh)
+                if added:
+                    detections = Boxes(data, orig_shape=frame_bgr.shape[:2])
+            tracks = self._short_gap_tracker.update(detections, frame_bgr, allow_new_tracks=not added)
             return [TrackedDetection(
                 track_id=int(row[4]), class_id=int(row[6]),
                 class_name=self._id_to_name.get(int(row[6]), str(int(row[6]))),
@@ -469,6 +481,9 @@ def create_backend(
 ) -> DetectorTrackerBackend:
     """Instantiate configured detector+tracker backend with optional mock fallback."""
     kind = str(cfg.backend).strip().lower()
+    if cfg.enable_padded_redetection and (kind != 'pytorch' or
+            not cfg.use_ultralytics_tracker or cfg.short_gap_reassociation_sec <= 0.0):
+        raise ValueError('Padded redetection requires PyTorch native ByteTrack with short-gap association')
     if kind == 'mock':
         return MockDetectorBackend(cfg, detector_fn=mock_detector_fn)
 

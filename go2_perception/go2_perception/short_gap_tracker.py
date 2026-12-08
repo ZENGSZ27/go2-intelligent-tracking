@@ -21,7 +21,15 @@ class ShortGapByteTracker:
         self._lost_since = {}
         self._measurements = {}
 
-    def update(self, detections, image=None):
+    def recent_targets(self):
+        now = time.monotonic()
+        pool = self.tracker.tracked_stracks + self.tracker.lost_stracks
+        if len({track.track_id for track in pool}) != 1:
+            return []
+        return [(tid, box, cls) for tid, (box, cls, seen) in self._measurements.items()
+                if 0.0 <= now - seen < self.grace_sec]
+
+    def update(self, detections, image=None, allow_new_tracks=True):
         from ultralytics.trackers.basetrack import TrackState
 
         now = time.monotonic()
@@ -33,7 +41,7 @@ class ShortGapByteTracker:
             measurement = self._measurements.get(track.track_id)
             if since is None or measurement is None or not 0.0 <= now - since < self.grace_sec:
                 continue
-            bbox, class_id = measurement
+            bbox, class_id, _ = measurement
             # Native stage-two association is class-agnostic. A single current
             # candidate is required so it cannot select another person's box.
             if len(low) != 1:
@@ -50,7 +58,13 @@ class ShortGapByteTracker:
             promoted.add(track.track_id)
         self.tracker.lost_stracks = [track for track in self.tracker.lost_stracks
                                     if track.track_id not in promoted]
-        output = self.tracker.update(detections, image)
+        threshold = self.tracker.args.new_track_thresh
+        try:
+            if not allow_new_tracks:
+                self.tracker.args.new_track_thresh = float('inf')
+            output = self.tracker.update(detections, image)
+        finally:
+            self.tracker.args.new_track_thresh = threshold
         active = {track.track_id for track in self.tracker.tracked_stracks}
         lost = {track.track_id for track in self.tracker.lost_stracks}
         self._lost_since = {tid: self._lost_since.get(tid, now) for tid in lost}
@@ -59,5 +73,5 @@ class ShortGapByteTracker:
         for row in output:
             idx = int(row[-1])
             self._measurements[int(row[4])] = (
-                tuple(float(v) for v in detections.xyxy[idx]), int(detections.cls[idx]))
+                tuple(float(v) for v in detections.xyxy[idx]), int(detections.cls[idx]), now)
         return output

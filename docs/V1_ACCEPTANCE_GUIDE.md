@@ -115,6 +115,8 @@ Gazebo Classic 默认启用 `sim_world.launch.py` 的 `monotonic_gazebo_clock:=t
 
 V1 的 PyTorch 感知保留原生 ByteTrack，并启用 `short_gap_reassociation_sec=0.2`；ONNX 使用现有两阶段跟踪器的同类受限关联。只对当前真实弱检测框进行短缺失关联，空帧仍停车，不补预测框或抬高分数。原生跟踪器补关联还要求弱候选和历史丢失 ID 均唯一，多候选歧义保持停止。非 V1 默认关闭此关联（`0.0`）。这项单测修复尚未使 60 秒持续跟踪验收通过。
 
+实验性补检通过 `run_v1_acceptance.sh --padded-redetection` 或仿真 `enable_padded_redetection:=true` 启用，默认关闭。它仅对当前图像加边界后再次检测，保留实测分数与原图坐标，不放宽安全期限；首轮达到 92.2% 保持和 69.5 ms 延迟 P95，仍因末段停车未通过持续验收，不应当作稳定配置发布。
+
 - 历史基线：`d2009e5`，原始全栈报告及 `main` 保留。
 - 本轮修改：`fix/v1-acceptance`，分逻辑提交代码、回归测试、验收入口和文档，供 PR 评审。
 - Gazebo JSON 报告记录源提交、源码是否有未提交修改、DDS domain、规划模式、真实检测后端和 `physical_hardware_tested=false`。

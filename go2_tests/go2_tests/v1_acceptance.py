@@ -102,9 +102,11 @@ def owned_simulation(command, log_path):
             process.wait(timeout=5.0)
 
 
-def run_tracking(trajectory, log_dir, duration_sec=15.0, stability=False, run_number=1):
+def run_tracking(trajectory, log_dir, duration_sec=15.0, stability=False, run_number=1,
+                 padded_redetection=False):
     command = _sim_launch_cmd('tracking_open', 'static', planner_mode='v1_safety_zone',
                               enable_gesture=False, enable_dashboard=False)
+    command.append(f'enable_padded_redetection:={str(padded_redetection).lower()}')
     with owned_simulation(command, log_dir / f'v1_{trajectory}_{run_number}.log') as process:
         monitor = BenchmarkMonitorNode(use_sim_time=True)
         executor = SingleThreadedExecutor()
@@ -143,6 +145,7 @@ def main(argv=None):
     parser.add_argument('--duration-sec', type=float, default=15.0)
     parser.add_argument('--repetitions', type=int, default=1)
     parser.add_argument('--stability', action='store_true')
+    parser.add_argument('--padded-redetection', action='store_true')
     args = parser.parse_args(argv)
     if args.duration_sec < 15.0 or args.repetitions < 1:
         parser.error('duration-sec must be >=15 and repetitions must be >=1')
@@ -176,7 +179,8 @@ def main(argv=None):
         for trajectory, repeat in workloads:
             print(f'Running V1 {trajectory}, run {repeat}, {args.duration_sec:g}s...', flush=True)
             try:
-                result = run_tracking(trajectory, log_dir, args.duration_sec, args.stability, repeat)
+                result = run_tracking(trajectory, log_dir, args.duration_sec, args.stability, repeat,
+                                      args.padded_redetection)
             except Exception as error:
                 result = dict(name=f'v1_{trajectory}_tracking', passed=False,
                               summary=str(error), assertions={'scenario_completed': False})
@@ -195,6 +199,7 @@ def main(argv=None):
             'physical_hardware_tested': False,
             'duration_sec': args.duration_sec, 'repetitions': args.repetitions,
             'stability_gate': args.stability,
+            'enable_padded_redetection': args.padded_redetection,
             'camera_note': 'Headless Gazebo camera; 8 FPS is this simulation gate, not the real-camera performance target.',
             'v1_detection_grace_sec': 0.20,
         })
