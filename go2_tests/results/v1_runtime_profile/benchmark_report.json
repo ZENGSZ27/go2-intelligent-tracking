@@ -1,0 +1,37 @@
+{
+  "generated_at_utc": "2026-12-08T07:43:39.686212+00:00",
+  "environment": {
+    "os": "Ubuntu 22.04 WSL2",
+    "rmw": "rmw_fastrtps_cpp",
+    "ros_domain_id": "94",
+    "profile": "V1",
+    "planner_mode": "v1_safety_zone",
+    "target_recovery": false,
+    "perception_backend": "pytorch",
+    "sim_mode": "quadruped",
+    "git_commit": "64ddf24d5ffb80c6d36f1c9367de2560454e8a6c",
+    "source_dirty": false,
+    "physical_hardware_tested": false,
+    "duration_sec": 60.0,
+    "repetitions": 1,
+    "stability_gate": true,
+    "camera_note": "Headless Gazebo camera; 8 FPS is this simulation gate, not the real-camera performance target.",
+    "v1_detection_grace_sec": 0.2
+  },
+  "summary": {
+    "total_scenarios": 1,
+    "passed": 0,
+    "failed": 1,
+    "all_passed": false
+  },
+  "scenarios": [
+    {
+      "name": "v1_curve_tracking",
+      "passed": false,
+      "summary": "Simulation stack readiness timeout; counts={'camera': 0, 'scan': 0, 'odom': 0, 'target_gt': 26, 'obstacles_gt': 0, 'detections': 0, 'target': 0, 'predicted': 0, 'behavior': 1415, 'safety': 1184, 'gesture': 0, 'control_cmd': 3590, 'cmd_vel': 3549, 'dashboard_metrics': 0, 'nav_status': 1436, 'sport_status': 0}",
+      "assertions": {
+        "scenario_completed": false
+      }
+    }
+  ]
+}

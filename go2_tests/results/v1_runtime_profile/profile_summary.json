@@ -1,0 +1,9 @@
+{
+  "note": "Unfiltered ptrace overhead prevented stack startup; rerun with kernel seccomp syscall filtering, without widening readiness limits.",
+  "duration_sec": 83.946884,
+  "scenario_window_started": false,
+  "send_calls": 21857,
+  "calls_over_20ms": 0,
+  "cpu_ticks": 2920,
+  "cpu_samples": 1625
+}

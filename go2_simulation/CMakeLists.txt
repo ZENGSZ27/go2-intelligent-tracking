@@ -12,8 +12,14 @@ find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(go2_interfaces REQUIRED)
+find_package(gazebo REQUIRED)
 
 include_directories(include)
+
+add_library(go2_gazebo_monotonic_clock SHARED src/gazebo_monotonic_clock.cpp)
+target_include_directories(go2_gazebo_monotonic_clock SYSTEM PRIVATE ${GAZEBO_INCLUDE_DIRS})
+target_link_libraries(go2_gazebo_monotonic_clock gazebo_common)
+install(TARGETS go2_gazebo_monotonic_clock LIBRARY DESTINATION lib)
 
 add_executable(sim_motion_adapter
   src/sim_motion_adapter_node.cpp
@@ -78,6 +84,10 @@ install(DIRECTORY
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_motion_smoother test/test_motion_smoother.cpp)
+  ament_add_gtest(test_gazebo_clock test/test_gazebo_clock.cpp
+    ENV "LD_PRELOAD=$<TARGET_FILE:go2_gazebo_monotonic_clock>")
+  target_include_directories(test_gazebo_clock SYSTEM PRIVATE ${GAZEBO_INCLUDE_DIRS})
+  target_link_libraries(test_gazebo_clock gazebo_common)
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_simulation_math test/test_simulation_math.py)
 endif()

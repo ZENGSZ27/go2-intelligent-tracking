@@ -1,0 +1,7 @@
+{
+  "diagnostic_only": true,
+  "cpu_sample_interval_sec": 0.05,
+  "source_commit": "64ddf24",
+  "tracer": "strace --seccomp-bpf -f -ttt -T -s0 sendmsg/sendto",
+  "hardware_connected": false
+}

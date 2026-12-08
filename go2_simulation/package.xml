@@ -18,6 +18,7 @@
   <depend>nav_msgs</depend>
   <depend>std_msgs</depend>
   <depend>go2_interfaces</depend>
+  <depend>gazebo_dev</depend>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
