@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import math
 import os
+import subprocess
+import sys
 
 from ament_index_python.packages import get_package_share_directory
 
@@ -75,3 +77,37 @@ def test_load_dynamic_obstacle_radii_alignment():
     assert len(with_distractor) == 4
     assert math.isclose(with_distractor[0], 0.24, abs_tol=1e-6)
     assert with_distractor[1:] == without_distractor
+
+
+def test_benchmark_launch_accepts_cpu_sim_overrides(monkeypatch):
+    from go2_tests.benchmark_runner import _sim_launch_cmd
+
+    monkeypatch.setenv('GO2_E2E_SIM_MODE', 'kinematic')
+    monkeypatch.setenv('GO2_E2E_CAMERA_PROFILE', 'compact')
+    monkeypatch.setenv('GO2_E2E_QUADRUPED_TUNING', 'true')
+    monkeypatch.setenv('GO2_E2E_PERCEPTION_DEVICE', 'cpu')
+    monkeypatch.setenv('GO2_E2E_PERCEPTION_IMGSZ', '320')
+    command = _sim_launch_cmd(world='tracking_open', trajectory='static')
+    assert {
+        'sim_mode:=kinematic',
+        'sim_camera_profile:=compact',
+        'quadruped_tuning:=true',
+        'perception_device:=cpu',
+        'perception_imgsz:=320',
+    }.issubset(command)
+
+
+def test_benchmark_cleanup_leaves_unrelated_process_alive(tmp_path):
+    from go2_tests.benchmark_runner import _matching_pids, managed_launch
+
+    marker = str(tmp_path / 'simulation-process')
+    command = [sys.executable, '-c', 'import time; time.sleep(60)', marker]
+    unrelated = subprocess.Popen(command, start_new_session=True)
+    try:
+        with managed_launch(command, str(tmp_path / 'launch.log')) as benchmark:
+            assert _matching_pids(marker, benchmark.pid) == [benchmark.pid]
+        assert benchmark.poll() is not None
+        assert unrelated.poll() is None
+    finally:
+        unrelated.terminate()
+        unrelated.wait(timeout=5)

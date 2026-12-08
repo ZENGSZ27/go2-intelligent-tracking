@@ -1,0 +1,92 @@
+{
+  "generated_at_utc": "2026-12-08T06:57:05.256633+00:00",
+  "environment": {
+    "os": "Ubuntu 22.04.5 LTS",
+    "kernel": "6.8.0-149-generic",
+    "sim_mode": "quadruped",
+    "sim_camera_profile": "compact",
+    "quadruped_tuning": "true",
+    "perception_device": "cpu",
+    "perception_imgsz": "320",
+    "rmw": "rmw_fastrtps_cpp",
+    "ros_domain_id": "96",
+    "scenario_filter": "8b"
+  },
+  "summary": {
+    "total_scenarios": 1,
+    "passed": 1,
+    "failed": 0,
+    "all_passed": true
+  },
+  "scenarios": [
+    {
+      "name": "8b_real_hardware_dry_run",
+      "passed": true,
+      "summary": "allow_hw_tx=False cam=20 odom=121 dash_mode=Real",
+      "metrics": {
+        "counts": {
+          "camera": 20,
+          "scan": 0,
+          "odom": 121,
+          "target_gt": 0,
+          "obstacles_gt": 0,
+          "detections": 17,
+          "target": 17,
+          "predicted": 0,
+          "behavior": 50,
+          "safety": 44,
+          "gesture": 7,
+          "control_cmd": 154,
+          "cmd_vel": 127,
+          "dashboard_metrics": 2,
+          "nav_status": 61,
+          "sport_status": 13
+        },
+        "sport_status": {
+          "allow_hardware_tx": false,
+          "tx_blocked": true,
+          "dry_run": true,
+          "backend": "dry_run",
+          "estop_active": true,
+          "was_moving": false,
+          "cmd_timed_out": true,
+          "rx_count": 1,
+          "tx_move_count": 0,
+          "tx_stop_count": 0,
+          "tx_balance_stand_count": 0,
+          "tx_damp_count": 0,
+          "blocked_tx_count": 52,
+          "last_blocked_reason": "Blocked StopMove(1003) [estop_active]: allow_hardware_tx is false (safety interlock active).",
+          "last_api_error": 0,
+          "last_cmd": {
+            "vx": 0.0,
+            "vy": 0.0,
+            "wz": 0.0
+          }
+        },
+        "dashboard_health": {
+          "status": "ok",
+          "mode": "ros2",
+          "system_mode": "Real",
+          "connected": true,
+          "ros_connected": true,
+          "mock_mode": false,
+          "uptime_sec": 2.24,
+          "ws_clients": 0,
+          "version": "0.1.0"
+        },
+        "cmd_vel_publishers": [
+          "safety_supervisor_node"
+        ]
+      },
+      "assertions": {
+        "hardware_tx_strictly_locked": true,
+        "camera_mock_streaming": true,
+        "odom_streaming": true,
+        "behavior_and_safety_active": true,
+        "dashboard_real_mode_ok": true,
+        "single_safety_cmd_vel_authority": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# Gazebo CHAMP gait reacts to small corrections with additional body sway.
+tracking_controller_node:
+  ros__parameters:
+    distance_deadzone_m: 0.12
+    bearing_deadzone_rad: 0.12
+    kff_vx: 0.65
+    ff_deadband_mps: 0.075

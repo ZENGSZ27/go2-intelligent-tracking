@@ -1,0 +1,83 @@
+{
+  "generated_at_utc": "2026-12-08T06:43:22.057754+00:00",
+  "environment": {
+    "os": "Ubuntu 22.04.5 LTS",
+    "kernel": "6.8.0-149-generic",
+    "sim_mode": "quadruped",
+    "sim_camera_profile": "compact",
+    "perception_device": "cpu",
+    "perception_imgsz": "320",
+    "rmw": "rmw_fastrtps_cpp",
+    "ros_domain_id": "96",
+    "scenario_filter": "1a"
+  },
+  "summary": {
+    "total_scenarios": 1,
+    "passed": 1,
+    "failed": 0,
+    "all_passed": true
+  },
+  "scenarios": [
+    {
+      "name": "1a_straight_tracking",
+      "passed": true,
+      "summary": "sim=15.0s disp=4.97m fps=10.8 ctrl=49.8Hz p2c=102.4ms derr=0.199m",
+      "metrics": {
+        "samples": 749,
+        "visual_fps": 10.83,
+        "dashboard_visual_fps": 10.83,
+        "control_hz": 49.82,
+        "dashboard_control_hz": 49.828,
+        "camera_to_perception_ms": 92.53,
+        "perception_to_fusion_ms": 0.99,
+        "perception_to_control_ms": 102.436,
+        "dashboard_latency_ms": 43.379,
+        "avg_fused_distance_error_m": 0.199,
+        "max_fused_distance_error_m": 0.675,
+        "avg_gt_surface_distance_error_m": 0.201,
+        "avg_abs_bearing_rad": 0.087,
+        "robot_displacement_m": 4.969,
+        "max_abs_y_m": 0.24,
+        "yaw_span_rad": 0.354,
+        "tracked_ratio": 1.0,
+        "behavior_states_visited": [
+          1
+        ],
+        "min_obstacle_clearance_m": 3.952,
+        "collision_samples": 0,
+        "counts": {
+          "camera": 180,
+          "scan": 178,
+          "odom": 749,
+          "target_gt": 298,
+          "obstacles_gt": 0,
+          "detections": 180,
+          "target": 180,
+          "predicted": 0,
+          "behavior": 299,
+          "safety": 275,
+          "gesture": 0,
+          "control_cmd": 829,
+          "cmd_vel": 825,
+          "dashboard_metrics": 149,
+          "nav_status": 331,
+          "sport_status": 0
+        },
+        "det_to_cam_ratio": 1.0
+      },
+      "assertions": {
+        "locked_target_id_valid": true,
+        "visual_fps_ge_8": true,
+        "perception_throughput_ge_90pct": true,
+        "control_hz_ge_35": true,
+        "perception_to_control_ms_lt_250": true,
+        "avg_fused_distance_error_lt_0_35": true,
+        "robot_displacement_ge_1_5": true,
+        "tracked_ratio_ge_0_85": true,
+        "collisions_zero": true,
+        "dashboard_metrics_active": true,
+        "dashboard_http_ok": true
+      }
+    }
+  ]
+}

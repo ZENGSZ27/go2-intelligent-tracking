@@ -212,7 +212,10 @@ class VelocitySmoother {
     double a_next = std::clamp(st.a + da, -a_lim, a_lim);
     double v_next = st.v + 0.5 * (st.a + a_next) * dt;
 
-    if ((v_err > 0.0 && v_next > target_v) || (v_err < 0.0 && v_next < target_v)) {
+    if (target_v == 0.0 && st.v * v_next <= 0.0) {
+      // Hold zero while the remaining braking acceleration ramps down.
+      v_next = 0.0;
+    } else if ((v_err > 0.0 && v_next > target_v) || (v_err < 0.0 && v_next < target_v)) {
       if (std::abs(a_next) <= max_da * 2.0 + cfg_.accel_snap_eps) {
         v_next = target_v;
         a_next = 0.0;

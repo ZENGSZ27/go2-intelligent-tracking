@@ -2,9 +2,33 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+
+def _launch_detector(context):
+    params = {
+        'use_sim_time': LaunchConfiguration('use_sim_time'),
+        'backend': LaunchConfiguration('backend'),
+        'model_path': LaunchConfiguration('model_path'),
+        'device': LaunchConfiguration('device'),
+        'publish_debug_image': LaunchConfiguration('publish_debug_image'),
+    }
+    size = LaunchConfiguration('imgsz').perform(context).strip()
+    if size:
+        if not size.isascii() or not size.isdecimal() or int(size) < 32 or int(size) % 32:
+            raise ValueError('imgsz must be a positive multiple of 32')
+        params['imgsz'] = int(size)
+    return [
+        Node(
+            package='go2_perception',
+            executable='yolo_bytetrack_node',
+            name='yolo_bytetrack_node',
+            output='screen',
+            parameters=[LaunchConfiguration('params_file'), params],
+        ),
+    ]
 
 
 def generate_launch_description():
@@ -38,24 +62,14 @@ def generate_launch_description():
             description='Inference device (cuda:0 or cpu)',
         ),
         DeclareLaunchArgument(
+            'imgsz',
+            default_value='',
+            description='Optional detector input size override. Empty preserves the YAML configuration.',
+        ),
+        DeclareLaunchArgument(
             'publish_debug_image',
             default_value='true',
             description='Whether to publish /perception/debug_image overlay',
         ),
-        Node(
-            package='go2_perception',
-            executable='yolo_bytetrack_node',
-            name='yolo_bytetrack_node',
-            output='screen',
-            parameters=[
-                LaunchConfiguration('params_file'),
-                {
-                    'use_sim_time': LaunchConfiguration('use_sim_time'),
-                    'backend': LaunchConfiguration('backend'),
-                    'model_path': LaunchConfiguration('model_path'),
-                    'device': LaunchConfiguration('device'),
-                    'publish_debug_image': LaunchConfiguration('publish_debug_image'),
-                },
-            ],
-        ),
+        OpaqueFunction(function=_launch_detector),
     ])

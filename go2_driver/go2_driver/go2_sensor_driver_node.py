@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import List
+from typing import List, TYPE_CHECKING
 
 import numpy as np
 from geometry_msgs.msg import TransformStamped
@@ -20,7 +20,9 @@ from rclpy.qos import (
 )
 from sensor_msgs.msg import Imu, JointState, PointCloud2
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
-from unitree_go.msg import LowState, SportModeState
+
+if TYPE_CHECKING:
+    from unitree_go.msg import LowState, SportModeState
 
 from go2_driver.sensor_transforms import (
     SportOdomEstimator,
@@ -39,6 +41,7 @@ class Go2SensorDriverNode(Node):
     def __init__(self):
         super().__init__('go2_sensor_driver_node')
 
+        self.declare_parameter('dry_run', False)
         self.declare_parameter('raw_cloud_topic', '/utlidar/cloud')
         self.declare_parameter('raw_lowstate_topic', '/lowstate')
         self.declare_parameter('raw_sportmode_topic', '/lf/sportmodestate')
@@ -140,27 +143,30 @@ class Go2SensorDriverNode(Node):
         if self.static_tf is not None:
             self._publish_fallback_static_tfs()
 
-        self.create_subscription(
-            PointCloud2, raw_cloud_topic, self._cloud_cb, qos_profile_sensor_data
-        )
-        self.create_subscription(
-            LowState, raw_lowstate_topic, self._lowstate_cb, qos_profile_sensor_data
-        )
-        self.create_subscription(
-            SportModeState, raw_sport_topic, self._sport_primary_cb, qos_profile_sensor_data
-        )
-        if raw_sport_fb_topic and raw_sport_fb_topic != raw_sport_topic:
-            self.create_subscription(
-                SportModeState, raw_sport_fb_topic, self._sport_fallback_cb, qos_profile_sensor_data
-            )
-
         self.odom_timer = self.create_timer(1.0 / odom_rate_hz, self._odom_timer_cb)
+        if self.get_parameter('dry_run').value:
+            self.get_logger().info(f'Sensor dry run: publishing stationary odometry on {odom_topic}')
+        else:
+            from unitree_go.msg import LowState, SportModeState
 
-        self.get_logger().info(
-            f'go2_sensor_driver_node started: cloud={raw_cloud_topic}->{lidar_points_topic} '
-            f'(frame={self.lidar_frame}, rx_pi={self.apply_rx_pi}, calib_rpy={self.use_calibrated_mount_rpy}), '
-            f'lowstate={raw_lowstate_topic}->{imu_topic}, sport={raw_sport_topic}->{odom_topic}'
-        )
+            self.create_subscription(
+                PointCloud2, raw_cloud_topic, self._cloud_cb, qos_profile_sensor_data
+            )
+            self.create_subscription(
+                LowState, raw_lowstate_topic, self._lowstate_cb, qos_profile_sensor_data
+            )
+            self.create_subscription(
+                SportModeState, raw_sport_topic, self._sport_primary_cb, qos_profile_sensor_data
+            )
+            if raw_sport_fb_topic and raw_sport_fb_topic != raw_sport_topic:
+                self.create_subscription(
+                    SportModeState, raw_sport_fb_topic, self._sport_fallback_cb, qos_profile_sensor_data
+                )
+            self.get_logger().info(
+                f'go2_sensor_driver_node started: cloud={raw_cloud_topic}->{lidar_points_topic} '
+                f'(frame={self.lidar_frame}, rx_pi={self.apply_rx_pi}, calib_rpy={self.use_calibrated_mount_rpy}), '
+                f'lowstate={raw_lowstate_topic}->{imu_topic}, sport={raw_sport_topic}->{odom_topic}'
+            )
 
     def _publish_fallback_static_tfs(self) -> None:
         if self.static_tf is None:

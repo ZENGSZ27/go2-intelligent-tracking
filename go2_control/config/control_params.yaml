@@ -14,13 +14,13 @@ tracking_controller_node:
 
     # Stage 3 distance loop (PID + radial velocity feedforward)
     d_ref: 1.20
-    distance_deadzone_m: 0.12
+    distance_deadzone_m: 0.06
     kp_dist: 0.85
     ki_dist: 0.12
     kd_dist: 0.18
     integral_max_dist: 0.25
     deriv_tau_dist: 0.10
-    kff_vx: 0.70
+    kff_vx: 0.95
     max_ff_vx: 0.35
     ff_deadband_mps: 0.03
     min_distance_m: 0.20

@@ -268,6 +268,33 @@ def test_urdf_xacro_and_tf_extrinsics_contract():
                 assert pub_odom_tf is not None and pub_odom_tf.strip().lower() == 'false'
 
 
+@pytest.mark.parametrize(
+    'camera_args, expected',
+    [
+        ([], ('1280', '720', '20')),
+        (['camera_profile:=compact'], ('640', '360', '12')),
+    ],
+)
+def test_gazebo_camera_profiles_preserve_geometry(camera_args, expected):
+    pkg_desc = get_package_share_directory('go2_description')
+    xacro_file = os.path.join(pkg_desc, 'urdf', 'go2_edu.urdf.xacro')
+    result = subprocess.run(
+        ['xacro', xacro_file, 'sim_mode:=kinematic', *camera_args],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    camera = ET.fromstring(result.stdout).find(".//sensor[@name='front_rgb_camera']")
+    assert camera is not None
+    assert (
+        camera.findtext('camera/image/width'),
+        camera.findtext('camera/image/height'),
+        camera.findtext('update_rate'),
+    ) == expected
+    assert float(camera.findtext('camera/horizontal_fov')) == pytest.approx(1.919862)
+
+
 def test_live_ros2_qos_and_single_cmd_vel_authority():
     """Spawn core C++/Python nodes in an isolated ROS_DOMAIN_ID and verify live QoS + topics + services."""
     domain_id = str(120 + (os.getpid() % 90))

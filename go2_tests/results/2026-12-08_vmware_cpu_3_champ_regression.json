@@ -1,0 +1,81 @@
+{
+  "generated_at_utc": "2026-12-08T06:56:36.254759+00:00",
+  "environment": {
+    "os": "Ubuntu 22.04.5 LTS",
+    "kernel": "6.8.0-149-generic",
+    "sim_mode": "quadruped",
+    "sim_camera_profile": "standard",
+    "quadruped_tuning": "false",
+    "perception_device": "cpu",
+    "perception_imgsz": "640",
+    "rmw": "rmw_fastrtps_cpp",
+    "ros_domain_id": "96",
+    "scenario_filter": "3"
+  },
+  "summary": {
+    "total_scenarios": 1,
+    "passed": 1,
+    "failed": 0,
+    "all_passed": true
+  },
+  "scenarios": [
+    {
+      "name": "3_static_obstacle_avoidance",
+      "passed": true,
+      "summary": "collisions=0 min_clr=0.189m max_|y|=0.687m final_x=6.01m tracked=99.4%",
+      "metrics": {
+        "samples": 900,
+        "visual_fps": 6.78,
+        "dashboard_visual_fps": 0.0,
+        "control_hz": 50.0,
+        "dashboard_control_hz": 0.0,
+        "camera_to_perception_ms": 168.606,
+        "perception_to_fusion_ms": 0.777,
+        "perception_to_control_ms": 178.849,
+        "dashboard_latency_ms": 0.0,
+        "avg_fused_distance_error_m": 0.522,
+        "max_fused_distance_error_m": 1.088,
+        "avg_gt_surface_distance_error_m": 0.5,
+        "avg_abs_bearing_rad": 0.09,
+        "robot_displacement_m": 5.73,
+        "max_abs_y_m": 0.687,
+        "yaw_span_rad": 0.664,
+        "tracked_ratio": 0.994,
+        "behavior_states_visited": [
+          1,
+          2,
+          1
+        ],
+        "min_obstacle_clearance_m": 0.189,
+        "collision_samples": 0,
+        "counts": {
+          "camera": 360,
+          "scan": 214,
+          "odom": 900,
+          "target_gt": 360,
+          "obstacles_gt": 0,
+          "detections": 133,
+          "target": 133,
+          "predicted": 2,
+          "behavior": 359,
+          "safety": 357,
+          "gesture": 0,
+          "control_cmd": 986,
+          "cmd_vel": 986,
+          "dashboard_metrics": 0,
+          "nav_status": 395,
+          "sport_status": 0
+        },
+        "final_robot_x_m": 6.008,
+        "final_behavior_state": 1
+      },
+      "assertions": {
+        "collisions_zero": true,
+        "min_clearance_positive": true,
+        "lateral_bypass_executed": true,
+        "bypassed_and_resumed_forward": true,
+        "tracking_resumed": true
+      }
+    }
+  ]
+}

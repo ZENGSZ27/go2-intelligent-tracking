@@ -133,12 +133,12 @@ def test_ros2_yolo_bytetrack_node_mock_pubsub():
             BehaviorState, '/behavior/state',
             QoSProfile(reliability=ReliabilityPolicy.RELIABLE, depth=5),
         )
-        helper.create_subscription(
+        det_sub = helper.create_subscription(
             TargetArray, '/perception/detections',
             lambda m: received_dets.append(m),
             QoSProfile(reliability=ReliabilityPolicy.RELIABLE, depth=5),
         )
-        helper.create_subscription(
+        debug_sub = helper.create_subscription(
             Image, '/perception/debug_image',
             lambda m: received_dbg.append(m),
             QoSProfile(reliability=ReliabilityPolicy.RELIABLE, depth=2),
@@ -148,11 +148,22 @@ def test_ros2_yolo_bytetrack_node_mock_pubsub():
         executor.add_node(node)
         executor.add_node(helper)
 
+        def endpoints_matched():
+            return (
+                all(pub.get_subscription_count() > 0 for pub in (img_pub, info_pub, beh_pub))
+                and all(helper.count_publishers(sub.topic_name) > 0 for sub in (det_sub, debug_sub))
+            )
+
+        deadline = time.monotonic() + 3.0
+        while not endpoints_matched() and time.monotonic() < deadline:
+            executor.spin_once(timeout_sec=0.05)
+        assert endpoints_matched(), 'Perception test topics did not connect'
+
         # Publish CameraInfo + BehaviorState lock
         cinfo = CameraInfo()
-        cinfo.width = 640
-        cinfo.height = 480
-        cinfo.k = [400.0, 0.0, 320.0, 0.0, 400.0, 240.0, 0.0, 0.0, 1.0]
+        cinfo.width = 160
+        cinfo.height = 120
+        cinfo.k = [100.0, 0.0, 80.0, 0.0, 100.0, 60.0, 0.0, 0.0, 1.0]
         info_pub.publish(cinfo)
 
         bstate = BehaviorState()
@@ -160,8 +171,8 @@ def test_ros2_yolo_bytetrack_node_mock_pubsub():
         beh_pub.publish(bstate)
 
         # Create synthetic BGR frame with a bright saturated person-like rectangle on the left
-        frame = np.full((480, 640, 3), 25, dtype=np.uint8)
-        frame[100:340, 110:190] = (10, 40, 240)
+        frame = np.full((120, 160, 3), 25, dtype=np.uint8)
+        frame[24:96, 25:55] = (10, 40, 240)
 
         from std_msgs.msg import Header
         hdr = Header()
@@ -171,9 +182,13 @@ def test_ros2_yolo_bytetrack_node_mock_pubsub():
         img_msg = bgr_to_ros_image(frame, header=hdr, msg_cls=Image)
 
         deadline = time.monotonic() + 3.0
+        next_frame = time.monotonic()
         while time.monotonic() < deadline and (not received_dets or not received_dbg):
-            img_pub.publish(img_msg)
-            executor.spin_once(timeout_sec=0.05)
+            now = time.monotonic()
+            if now >= next_frame:
+                img_pub.publish(img_msg)
+                next_frame = now + 0.05
+            executor.spin_once(timeout_sec=max(0.0, next_frame - time.monotonic()))
 
         assert len(received_dets) >= 1
         arr = received_dets[-1]
@@ -185,11 +200,11 @@ def test_ros2_yolo_bytetrack_node_mock_pubsub():
         assert tgt.class_name == 'person'
         assert tgt.distance_valid is False
         assert tgt.tracking_status == TargetState.STATUS_TRACKING
-        assert tgt.bearing > 0.0  # Left side of cx=320
+        assert tgt.bearing > 0.0  # Left of the optical center.
         assert 0.0 <= tgt.reid_similarity <= 1.0
 
         assert len(received_dbg) >= 1
-        assert received_dbg[-1].width == 640 and received_dbg[-1].height == 480
+        assert received_dbg[-1].width == cinfo.width and received_dbg[-1].height == cinfo.height
     finally:
         if helper is not None:
             helper.destroy_node()

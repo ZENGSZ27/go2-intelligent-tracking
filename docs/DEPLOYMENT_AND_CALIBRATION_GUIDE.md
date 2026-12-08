@@ -42,6 +42,8 @@ Key `tracking_sim.launch.py` arguments:
 - `perception_backend`: `pytorch` *(default)* | `onnx` | `mock`
 - `auto_lock_on_start`: `false` *(default)* | `true` (automatically locks primary detected person)
 - `enable_gesture`, `enable_dashboard`, `enable_rviz`, `dashboard_port` (`8080`), `target_speed_mps` (`0.28`)
+- `sim_camera_profile`: `standard` (1280×720 at 20 Hz) or `compact` (640×360 at 12 Hz).
+- `perception_imgsz`: optional PyTorch inference size. The default uses the perception YAML.
 
 Verify the full sensor & arbitration stack in a separate sourced terminal:
 ```bash
@@ -50,9 +52,71 @@ ros2 topic hz /camera/image_raw /lidar/points /scan /odom /perception/detections
 ros2 run tf2_ros tf2_echo base_footprint camera_optical_frame
 ```
 
+### 1.4 Same-host CPU simulation
+
+On an Ubuntu 22.04 VM with no CUDA device, use a fresh Python environment with access to ROS system packages. The repeat tests were run with PyTorch 2.5.1 CPU, torchvision 0.20.1, NumPy 1.26.4, SciPy 1.15.3, and OpenCV 4.10.0.84. The CPU build needs Python 3.10 venv support, ROS 2 Humble and Gazebo Classic.
+
+```bash
+python3 -m venv --system-site-packages ~/go2_tracking_venv
+py=~/go2_tracking_venv/bin/python
+"$py" -m pip install --index-url https://download.pytorch.org/whl/cpu \
+  'torch==2.5.1+cpu' 'torchvision==0.20.1+cpu'
+"$py" -m pip install 'numpy==1.26.4' 'scipy==1.15.3' \
+  'opencv-python==4.10.0.84' 'opencv-contrib-python==4.10.0.84' \
+  'mediapipe==0.10.21' 'protobuf>=4.25.3,<5' \
+  ultralytics lap filterpy fastapi 'uvicorn[standard]' httpx pytest
+mkdir -p ~/go2_tracking_assets
+(cd ~/go2_tracking_assets && "$py" -c 'from ultralytics import YOLO; YOLO("yolov8n.pt")')
+bash scripts/build.sh
+```
+
+Use the VM's native Mesa renderer. The Fast DDS profile below uses a 32 MiB shared-memory segment and connects ROS processes on the same host. Set it in each simulation terminal that needs to join this session. [Fast DDS shared-memory transport](https://fast-dds.docs.eprosima.com/en/2.6.x/fastdds/transport/shared_memory/shared_memory.html)
+
+```bash
+source scripts/env.sh sim
+export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/scripts/fastdds_sim_shm.xml"
+export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
+ros2 launch go2_bringup tracking_sim.launch.py \
+  world:=tracking_open trajectory:=straight sim_mode:=kinematic planner_mode:=v2_dwa \
+  sim_camera_profile:=compact perception_backend:=pytorch perception_device:=cpu \
+  perception_imgsz:=320 auto_lock_on_start:=true enable_gesture:=false
+```
+
+Run the `1a` acceptance test with the same CPU settings.
+
+```bash
+GO2_E2E_SIM_MODE=kinematic GO2_E2E_CAMERA_PROFILE=compact \
+GO2_E2E_PERCEPTION_DEVICE=cpu GO2_E2E_PERCEPTION_IMGSZ=320 \
+  bash go2_tests/scripts/run_e2e_benchmarks.sh --scenario 1a \
+    --output-dir "$(mktemp -d)"
+```
+
+Use a fresh terminal for hardware deployment so it loads the real-robot environment and middleware settings.
+
+### 1.5 CHAMP quadruped simulation and CPU tests
+
+For `sim_mode:=quadruped`, install `ros-humble-gazebo-ros2-control`, `ros-humble-joint-trajectory-controller`, and `ros-humble-joint-state-broadcaster`. Build the ROS 2 CHAMP `champ_base` package and its dependencies in a separate colcon workspace. The VMware validation used CHAMP revision `049b33c` on the `ros2` branch, including its recursive submodules. Source the CHAMP workspace before sourcing this project's `scripts/env.sh`. [CHAMP ROS 2 source](https://github.com/chvmp/champ/tree/049b33ccaf77847bbea168cbb0a11c260ce119cd)
+
+For open-scene stop-and-go following, set `quadruped_tuning:=true` to load [CHAMP tracking parameters](../go2_control/config/control_params_quadruped.yaml) on top of the common controller configuration. The wider deadzones and lower forward feedforward reduce repeated gait corrections when the target stops. For obstacle scenes, use the default `quadruped_tuning:=false`, standard camera profile, and 640-pixel detector input.
+
+To repeat the CHAMP stop-and-go benchmark, source the CHAMP workspace and the simulation environment.
+
+```bash
+export FASTRTPS_DEFAULT_PROFILES_FILE="$PWD/scripts/fastdds_sim_shm.xml"
+GO2_E2E_SIM_MODE=quadruped GO2_E2E_QUADRUPED_TUNING=true \
+GO2_E2E_CAMERA_PROFILE=compact GO2_E2E_PERCEPTION_DEVICE=cpu \
+GO2_E2E_PERCEPTION_IMGSZ=320 \
+  bash go2_tests/scripts/run_e2e_benchmarks.sh --scenario 1b \
+    --output-dir "$(mktemp -d)"
+```
+
+Use `bash go2_tests/scripts/run_all_unit_tests.sh --cpu` on systems without CUDA. This mode runs the suite with CUDA-specific tests deselected and still fails on any other skipped test.
+
 ---
 
 ## 2. Physical Go2 EDU Real-Robot Deployment Checklist
+
+For offline validation, run `bash go2_tests/scripts/run_e2e_benchmarks.sh --scenario 8b --output-dir "$(mktemp -d)"`. The dry-run launch uses a mock camera, stationary odometry, and a locked motion backend. Dry-run sensor mode needs no Unitree message package and does not subscribe to live robot sensor topics. For live telemetry, source the Unitree ROS 2 workspace through `UNITREE_ROS2_INSTALL` before launching.
 
 ### 2.1 Ethernet, DDS & Kernel Network Setup
 1. Connect the host/laptop wired NIC (`eth0` or equivalent `192.168.123.x/24`) directly to the Go2 EDU onboard computer (`192.168.123.161` / `.18`).

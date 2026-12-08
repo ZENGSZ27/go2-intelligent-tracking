@@ -32,6 +32,10 @@ def _launch_setup(context, *args, **kwargs):
 
     headless = parse_bool(LaunchConfiguration('headless').perform(context))
     sim_mode = validate_choice('sim_mode', LaunchConfiguration('sim_mode').perform(context), VALID_SIM_MODES)
+    camera_profile = LaunchConfiguration('sim_camera_profile').perform(context)
+    quadruped_tuning = sim_mode == 'quadruped' and parse_bool(
+        LaunchConfiguration('quadruped_tuning').perform(context)
+    )
     trajectory = validate_choice(
         'trajectory', LaunchConfiguration('trajectory').perform(context), VALID_TRAJECTORIES
     )
@@ -48,6 +52,7 @@ def _launch_setup(context, *args, **kwargs):
     enable_rviz = parse_bool(LaunchConfiguration('enable_rviz').perform(context))
     use_sim_time = parse_bool(LaunchConfiguration('use_sim_time').perform(context))
     perception_device = LaunchConfiguration('perception_device').perform(context).strip()
+    perception_imgsz = LaunchConfiguration('perception_imgsz').perform(context).strip()
     auto_lock = parse_bool(LaunchConfiguration('auto_lock_on_start').perform(context))
     publish_debug = parse_bool(LaunchConfiguration('publish_debug_image').perform(context))
     dashboard_port = LaunchConfiguration('dashboard_port').perform(context).strip()
@@ -65,6 +70,7 @@ def _launch_setup(context, *args, **kwargs):
                 'world': world,
                 'headless': bool_str(headless),
                 'sim_mode': sim_mode,
+                'camera_profile': camera_profile,
                 'trajectory': trajectory,
                 'rviz': 'false',
                 'use_sim_time': sim_time_str,
@@ -83,6 +89,7 @@ def _launch_setup(context, *args, **kwargs):
             perception_device=perception_device,
             publish_debug_image=publish_debug,
             auto_lock_on_start=auto_lock,
+            perception_imgsz=perception_imgsz,
         )
     )
 
@@ -106,6 +113,7 @@ def _launch_setup(context, *args, **kwargs):
             {
                 'use_sim_time': sim_time_str,
                 'allow_direct_tracking_bypass': 'false',
+                'quadruped_tuning': bool_str(quadruped_tuning),
             },
         )
     )
@@ -175,6 +183,17 @@ def generate_launch_description():
             description='Simulation physics mode: quadruped | kinematic',
         ),
         DeclareLaunchArgument(
+            'sim_camera_profile',
+            default_value='standard',
+            choices=['standard', 'compact'],
+            description='Gazebo camera: standard (1280x720 at 20 Hz) or compact (640x360 at 12 Hz)',
+        ),
+        DeclareLaunchArgument(
+            'quadruped_tuning',
+            default_value='false',
+            description='Apply CHAMP stop-and-go tracking gains for open scenes',
+        ),
+        DeclareLaunchArgument(
             'trajectory',
             default_value='straight',
             description='Target trajectory: straight | curve | stop_and_go | occlude_pillar | multi_target_cross',
@@ -206,6 +225,11 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument('use_sim_time', default_value='true', description='Use Gazebo /clock'),
         DeclareLaunchArgument('perception_device', default_value='cuda:0', description='Detector device'),
+        DeclareLaunchArgument(
+            'perception_imgsz',
+            default_value='',
+            description='Optional PyTorch inference size in pixels (positive multiple of 32)',
+        ),
         DeclareLaunchArgument(
             'auto_lock_on_start',
             default_value='false',

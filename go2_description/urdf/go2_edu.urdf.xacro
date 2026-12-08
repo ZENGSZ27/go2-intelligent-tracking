@@ -1,7 +1,10 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="go2_edu">
   <xacro:arg name="sim_mode" default="quadruped"/>
+  <xacro:arg name="camera_profile" default="standard"/>
   <xacro:property name="sim_mode" value="$(arg sim_mode)"/>
+  <xacro:property name="camera_profile" value="$(arg camera_profile)"/>
+  <xacro:property name="compact_camera" value="${camera_profile == 'compact'}"/>
 
   <xacro:include filename="$(find go2_description)/urdf/go2_edu_body.urdf.xacro"/>
 
@@ -102,13 +105,13 @@
   <gazebo reference="camera_link">
     <sensor name="front_rgb_camera" type="camera">
       <always_on>true</always_on>
-      <update_rate>20</update_rate>
+      <update_rate>${12 if compact_camera else 20}</update_rate>
       <visualize>false</visualize>
       <camera name="front_camera">
         <horizontal_fov>1.919862</horizontal_fov>
         <image>
-          <width>1280</width>
-          <height>720</height>
+          <width>${640 if compact_camera else 1280}</width>
+          <height>${360 if compact_camera else 720}</height>
           <format>R8G8B8</format>
         </image>
         <clip>

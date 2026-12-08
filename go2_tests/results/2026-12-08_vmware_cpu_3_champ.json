@@ -1,0 +1,80 @@
+{
+  "generated_at_utc": "2026-12-08T06:46:29.664981+00:00",
+  "environment": {
+    "os": "Ubuntu 22.04.5 LTS",
+    "kernel": "6.8.0-149-generic",
+    "sim_mode": "quadruped",
+    "sim_camera_profile": "standard",
+    "perception_device": "cpu",
+    "perception_imgsz": "640",
+    "rmw": "rmw_fastrtps_cpp",
+    "ros_domain_id": "96",
+    "scenario_filter": "3"
+  },
+  "summary": {
+    "total_scenarios": 1,
+    "passed": 1,
+    "failed": 0,
+    "all_passed": true
+  },
+  "scenarios": [
+    {
+      "name": "3_static_obstacle_avoidance",
+      "passed": true,
+      "summary": "collisions=0 min_clr=0.028m max_|y|=0.686m final_x=4.92m tracked=98.3%",
+      "metrics": {
+        "samples": 900,
+        "visual_fps": 6.71,
+        "dashboard_visual_fps": 0.0,
+        "control_hz": 49.99,
+        "dashboard_control_hz": 0.0,
+        "camera_to_perception_ms": 170.838,
+        "perception_to_fusion_ms": 1.078,
+        "perception_to_control_ms": 180.424,
+        "dashboard_latency_ms": 0.0,
+        "avg_fused_distance_error_m": 1.393,
+        "max_fused_distance_error_m": 2.024,
+        "avg_gt_surface_distance_error_m": 1.348,
+        "avg_abs_bearing_rad": 0.094,
+        "robot_displacement_m": 4.581,
+        "max_abs_y_m": 0.686,
+        "yaw_span_rad": 0.499,
+        "tracked_ratio": 0.983,
+        "behavior_states_visited": [
+          1,
+          2,
+          1
+        ],
+        "min_obstacle_clearance_m": 0.028,
+        "collision_samples": 0,
+        "counts": {
+          "camera": 360,
+          "scan": 214,
+          "odom": 900,
+          "target_gt": 359,
+          "obstacles_gt": 0,
+          "detections": 133,
+          "target": 133,
+          "predicted": 6,
+          "behavior": 359,
+          "safety": 355,
+          "gesture": 0,
+          "control_cmd": 991,
+          "cmd_vel": 991,
+          "dashboard_metrics": 0,
+          "nav_status": 397,
+          "sport_status": 0
+        },
+        "final_robot_x_m": 4.918,
+        "final_behavior_state": 1
+      },
+      "assertions": {
+        "collisions_zero": true,
+        "min_clearance_positive": true,
+        "lateral_bypass_executed": true,
+        "bypassed_and_resumed_forward": true,
+        "tracking_resumed": true
+      }
+    }
+  ]
+}

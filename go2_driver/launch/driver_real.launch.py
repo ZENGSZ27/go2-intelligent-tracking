@@ -50,6 +50,7 @@ def generate_launch_description():
                 LaunchConfiguration('params_file'),
                 {
                     'use_sim_time': LaunchConfiguration('use_sim_time'),
+                    'dry_run': LaunchConfiguration('dry_run'),
                 },
             ],
         ),

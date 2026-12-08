@@ -108,6 +108,7 @@ bash go2_intelligent_tracking/go2_tests/scripts/run_e2e_benchmarks.sh --scenario
 - **Architecture & Interface Contract**: [ARCHITECTURE_SPEC.md](docs/ARCHITECTURE_SPEC.md)
 - **WSL2 Simulation, Real-Robot Deployment, Calibration & Tuning**: [DEPLOYMENT_AND_CALIBRATION_GUIDE.md](docs/DEPLOYMENT_AND_CALIBRATION_GUIDE.md)
 - **Quantitative Benchmark Report**: [benchmark_report.md](go2_tests/results/benchmark_report.md) / `go2_tests/results/benchmark_report.json`
+- **VMware CPU and CHAMP Reproduction**: [V2_TRACKING_BASELINE_2026-12-08.md](docs/V2_TRACKING_BASELINE_2026-12-08.md)
 
 ### Summary of Final Verified Metrics (`2026-12-08`)
 - **Workspace Build & Unit Tests (`run_all_unit_tests.sh`)**: `14/14` ROS 2 packages built cleanly (`12.8 s`); `136/136` `colcon test` checks passed (`129` unique unit tests across `12` tested packages + workspace contracts, `0` failures / `0` errors / `0` skipped).

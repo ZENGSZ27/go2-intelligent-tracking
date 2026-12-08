@@ -9,6 +9,8 @@ import pytest
 from go2_perception.tracker_backend import PerceptionConfig, PerceptionPipeline
 
 
+pytestmark = pytest.mark.cuda
+
 WEIGHTS_PT = os.path.expanduser('~/go2_tracking_assets/yolov8n.pt')
 WEIGHTS_ONNX = os.path.expanduser('~/go2_tracking_assets/yolov8n.onnx')
 BYTETRACK_YAML = os.path.abspath(

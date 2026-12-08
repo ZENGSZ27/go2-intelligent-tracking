@@ -2,6 +2,8 @@
 
 tracking_controller_node:
   ros__parameters:
+    distance_deadzone_m: 0.12
+    kff_vx: 0.70
     vx_min: -0.20
     vx_max: 0.30
     vy_max: 0.15

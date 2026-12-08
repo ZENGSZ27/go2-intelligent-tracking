@@ -1,0 +1,92 @@
+{
+  "generated_at_utc": "2026-12-08T04:31:09.434861+00:00",
+  "environment": {
+    "os": "Ubuntu 22.04.5 LTS",
+    "kernel": "6.8.0-149-generic",
+    "sim_mode": "kinematic",
+    "sim_camera_profile": "standard",
+    "perception_device": "cpu",
+    "perception_imgsz": "640",
+    "rmw": "rmw_fastrtps_cpp",
+    "ros_domain_id": "96",
+    "scenario_filter": "5"
+  },
+  "summary": {
+    "total_scenarios": 1,
+    "passed": 1,
+    "failed": 0,
+    "all_passed": true
+  },
+  "scenarios": [
+    {
+      "name": "5_dynamic_multi_target_reid",
+      "passed": true,
+      "summary": "collisions=0 min_clr=0.189m distractor_switches=0 tgt_err=0.197m",
+      "metrics": {
+        "samples": 999,
+        "visual_fps": 6.89,
+        "dashboard_visual_fps": 0.0,
+        "control_hz": 50.03,
+        "dashboard_control_hz": 0.0,
+        "camera_to_perception_ms": 166.706,
+        "perception_to_fusion_ms": 0.953,
+        "perception_to_control_ms": 176.426,
+        "dashboard_latency_ms": 0.0,
+        "avg_fused_distance_error_m": 0.641,
+        "max_fused_distance_error_m": 1.184,
+        "avg_gt_surface_distance_error_m": 0.656,
+        "avg_abs_bearing_rad": 0.081,
+        "robot_displacement_m": 4.985,
+        "max_abs_y_m": 0.658,
+        "yaw_span_rad": 1.034,
+        "tracked_ratio": 0.836,
+        "behavior_states_visited": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          2,
+          1,
+          2,
+          1,
+          2,
+          1
+        ],
+        "min_obstacle_clearance_m": 0.189,
+        "collision_samples": 0,
+        "counts": {
+          "camera": 400,
+          "scan": 238,
+          "odom": 999,
+          "target_gt": 398,
+          "obstacles_gt": 398,
+          "detections": 150,
+          "target": 150,
+          "predicted": 66,
+          "behavior": 399,
+          "safety": 378,
+          "gesture": 0,
+          "control_cmd": 1084,
+          "cmd_vel": 1085,
+          "dashboard_metrics": 0,
+          "nav_status": 433,
+          "sport_status": 0
+        },
+        "initial_locked_id": 1,
+        "final_locked_id": 1,
+        "mean_target_world_err_m": 0.197,
+        "distractor_switch_samples": 0,
+        "target_eval_samples": 799
+      },
+      "assertions": {
+        "collisions_zero": true,
+        "min_clearance_positive": true,
+        "tracked_ratio_ge_0_80": true,
+        "target_eval_sampled": true,
+        "no_switch_to_distractor": true,
+        "mean_target_world_err_lt_1_0": true
+      }
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 """Unit and ROS 2 tests for go2_sensor_driver_node and sensor_transforms."""
 import math
+import sys
+import time
 from types import SimpleNamespace
 
 from builtin_interfaces.msg import Time
@@ -125,6 +127,46 @@ def test_sport_odom_estimator_planar_and_body_tf():
     assert tf_base.transform.translation.z == pytest.approx(0.29)
 
 
+def test_dry_run_publishes_stationary_odom_without_unitree_messages(monkeypatch):
+    from nav_msgs.msg import Odometry
+    from rclpy.executors import SingleThreadedExecutor
+    from rclpy.node import Node
+
+    monkeypatch.setitem(sys.modules, 'unitree_go', None)
+    from go2_driver.go2_sensor_driver_node import Go2SensorDriverNode
+
+    rclpy.init(args=['--ros-args', '-p', 'dry_run:=true'])
+    driver = helper = None
+    executor = SingleThreadedExecutor()
+    try:
+        driver = Go2SensorDriverNode()
+        helper = Node('test_dry_run_odom')
+        messages = []
+        helper.create_subscription(Odometry, '/odom', messages.append, 10)
+        executor.add_node(driver)
+        executor.add_node(helper)
+        deadline = time.monotonic() + 3.0
+        while not messages and time.monotonic() < deadline:
+            executor.spin_once(timeout_sec=0.05)
+
+        assert messages
+        odom = messages[-1]
+        assert odom.header.frame_id == 'odom'
+        assert odom.child_frame_id == 'base_footprint'
+        assert odom.pose.pose.position.x == 0.0
+        assert odom.twist.twist.linear.x == 0.0
+        assert odom.twist.twist.angular.z == 0.0
+        raw_topics = {'/utlidar/cloud', '/lowstate', '/lf/sportmodestate', '/sportmodestate'}
+        assert raw_topics.isdisjoint(sub.topic_name for sub in driver.subscriptions)
+    finally:
+        executor.shutdown()
+        if helper is not None:
+            helper.destroy_node()
+        if driver is not None:
+            driver.destroy_node()
+        rclpy.try_shutdown()
+
+
 def test_sensor_driver_ros2_node_roundtrip():
     unitree_go = pytest.importorskip('unitree_go.msg')
     from go2_driver.go2_sensor_driver_node import Go2SensorDriverNode
@@ -134,7 +176,6 @@ def test_sensor_driver_ros2_node_roundtrip():
     from nav_msgs.msg import Odometry
     from sensor_msgs.msg import Imu, JointState
     import threading
-    import time
 
     rclpy.init()
     try:

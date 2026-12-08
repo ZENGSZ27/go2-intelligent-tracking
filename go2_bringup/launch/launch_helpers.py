@@ -116,6 +116,7 @@ def build_core_perception_fusion_behavior(
     perception_device: str,
     publish_debug_image: bool,
     auto_lock_on_start: bool,
+    perception_imgsz: str = '',
 ) -> List:
     sim_time_str = bool_str(use_sim_time)
     model_path = resolve_perception_model_path(perception_backend)
@@ -128,6 +129,7 @@ def build_core_perception_fusion_behavior(
                 'backend': perception_backend,
                 'model_path': model_path,
                 'device': perception_device,
+                'imgsz': perception_imgsz,
                 'publish_debug_image': bool_str(publish_debug_image),
             },
         ),

@@ -102,8 +102,10 @@ fi
 # Gazebo & WSLg graphics defaults
 export GAZEBO_MODEL_DATABASE_URI=""
 export QT_X11_NO_MITSHM="${QT_X11_NO_MITSHM:-1}"
-export MESA_D3D12_DEFAULT_ADAPTER_NAME="${MESA_D3D12_DEFAULT_ADAPTER_NAME:-NVIDIA}"
-export GALLIUM_DRIVER="${GALLIUM_DRIVER:-d3d12}"
+if [[ -c /dev/dxg && -d /usr/lib/wsl/lib ]]; then
+    export MESA_D3D12_DEFAULT_ADAPTER_NAME="${MESA_D3D12_DEFAULT_ADAPTER_NAME:-NVIDIA}"
+    export GALLIUM_DRIVER="${GALLIUM_DRIVER:-d3d12}"
+fi
 
 _go2_prepend_path_var GAZEBO_PLUGIN_PATH "/opt/ros/humble/lib"
 _go2_prepend_path_var GAZEBO_PLUGIN_PATH "$GO2_TRACKING_INSTALL_BASE/go2_simulation/lib"

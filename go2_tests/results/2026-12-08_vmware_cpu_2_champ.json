@@ -1,0 +1,77 @@
+{
+  "generated_at_utc": "2026-12-08T06:46:00.521864+00:00",
+  "environment": {
+    "os": "Ubuntu 22.04.5 LTS",
+    "kernel": "6.8.0-149-generic",
+    "sim_mode": "quadruped",
+    "sim_camera_profile": "standard",
+    "perception_device": "cpu",
+    "perception_imgsz": "640",
+    "rmw": "rmw_fastrtps_cpp",
+    "ros_domain_id": "96",
+    "scenario_filter": "2"
+  },
+  "summary": {
+    "total_scenarios": 1,
+    "passed": 1,
+    "failed": 0,
+    "all_passed": true
+  },
+  "scenarios": [
+    {
+      "name": "2_curve_tracking",
+      "passed": true,
+      "summary": "tracked=99.9% yaw_span=0.98rad mean_|bearing|=0.092rad derr=0.130m",
+      "metrics": {
+        "samples": 1100,
+        "visual_fps": 6.57,
+        "dashboard_visual_fps": 0.0,
+        "control_hz": 50.0,
+        "dashboard_control_hz": 0.0,
+        "camera_to_perception_ms": 179.484,
+        "perception_to_fusion_ms": 0.829,
+        "perception_to_control_ms": 189.978,
+        "dashboard_latency_ms": 0.0,
+        "avg_fused_distance_error_m": 0.13,
+        "max_fused_distance_error_m": 0.398,
+        "avg_gt_surface_distance_error_m": 0.147,
+        "avg_abs_bearing_rad": 0.092,
+        "robot_displacement_m": 5.017,
+        "max_abs_y_m": 1.113,
+        "yaw_span_rad": 0.979,
+        "tracked_ratio": 0.999,
+        "behavior_states_visited": [
+          1
+        ],
+        "min_obstacle_clearance_m": 4.029,
+        "collision_samples": 0,
+        "counts": {
+          "camera": 440,
+          "scan": 262,
+          "odom": 1100,
+          "target_gt": 438,
+          "obstacles_gt": 0,
+          "detections": 158,
+          "target": 158,
+          "predicted": 0,
+          "behavior": 439,
+          "safety": 399,
+          "gesture": 0,
+          "control_cmd": 1198,
+          "cmd_vel": 1197,
+          "dashboard_metrics": 0,
+          "nav_status": 479,
+          "sport_status": 0
+        }
+      },
+      "assertions": {
+        "tracked_ratio_ge_0_90": true,
+        "yaw_alignment_ge_0_35_rad": true,
+        "avg_abs_bearing_lt_0_50_rad": true,
+        "robot_displacement_ge_1_5": true,
+        "avg_fused_distance_error_lt_0_40": true,
+        "collisions_zero": true
+      }
+    }
+  ]
+}

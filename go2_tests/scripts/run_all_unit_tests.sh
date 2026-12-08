@@ -17,15 +17,24 @@ LOG_BASE="${GO2_TRACKING_LOG_BASE:-$HOME/go2_tracking_ws_build/log}"
 
 export PYTHONNOUSERSITE=1
 export PYTEST_ADDOPTS="-p no:anyio"
+pytest_args=(--pytest-args " -p" no:anyio)
+case "${1:-}" in
+    "") ;;
+    --cpu) pytest_args+=(" -m" "not cuda") ;;
+    *) echo "Usage: $0 [--cpu]" >&2; exit 2 ;;
+esac
+if (( $# > 1 )); then
+    echo "Usage: $0 [--cpu]" >&2
+    exit 2
+fi
 
 echo "[1/3] Building all packages in $WS_DIR..."
-"$WS_DIR/scripts/build.sh"
+"$WS_DIR/scripts/build.sh" --cmake-args -DBUILD_TESTING=ON
 
 # shellcheck disable=SC1091
 source "$WS_DIR/scripts/env.sh" sim
 
 export PYTHONNOUSERSITE=1
-export PYTEST_ADDOPTS="-p no:anyio"
 export ROS_DOMAIN_ID="${GO2_TEST_DOMAIN_ID:-98}"
 export ROS_LOCALHOST_ONLY=1
 
@@ -39,7 +48,8 @@ colcon \
     --build-base "$GO2_TRACKING_BUILD_BASE" \
     --install-base "$GO2_TRACKING_INSTALL_BASE" \
     --executor sequential \
-    --event-handlers console_cohesion+
+    --event-handlers console_cohesion+ \
+    "${pytest_args[@]}"
 
 echo "[3/3] Verifying colcon test-result summary (0 failures / 0 errors / 0 skipped)..."
 colcon test-result --test-result-base "$GO2_TRACKING_BUILD_BASE" --all

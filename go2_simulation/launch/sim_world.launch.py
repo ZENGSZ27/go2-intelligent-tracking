@@ -40,6 +40,7 @@ def _launch_setup(context, *args, **kwargs):
     use_sim_time = LaunchConfiguration('use_sim_time').perform(context).strip().lower() == 'true'
     use_sim_time_str = 'true' if use_sim_time else 'false'
     sim_mode = LaunchConfiguration('sim_mode').perform(context).strip().lower()
+    camera_profile = LaunchConfiguration('camera_profile').perform(context)
     trajectory = LaunchConfiguration('trajectory').perform(context).strip().lower()
     dyn_obs_arg = LaunchConfiguration('dynamic_obstacles').perform(context).strip().lower()
     publish_map_odom = (
@@ -68,6 +69,8 @@ def _launch_setup(context, *args, **kwargs):
             xacro_file,
             ' ',
             f'sim_mode:={sim_mode}',
+            ' ',
+            f'camera_profile:={camera_profile}',
         ]),
         value_type=str,
     )
@@ -270,6 +273,12 @@ def generate_launch_description():
             'sim_mode',
             default_value='quadruped',
             description='Simulation physics mode: quadruped or kinematic',
+        ),
+        DeclareLaunchArgument(
+            'camera_profile',
+            default_value='standard',
+            choices=['standard', 'compact'],
+            description='Gazebo camera: standard (1280x720 at 20 Hz) or compact (640x360 at 12 Hz)',
         ),
         DeclareLaunchArgument(
             'trajectory',

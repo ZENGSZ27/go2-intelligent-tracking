@@ -7,9 +7,11 @@ from contextlib import contextmanager
 import json
 import math
 import os
+import platform
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -33,133 +35,55 @@ from go2_tests.metrics_collector import BenchmarkMonitorNode
 from go2_tests.report_writer import write_benchmark_reports
 
 
-def _ancestor_pids() -> set[int]:
-    """Return PIDs from current process up to PID 1 so cleanup never kills its caller."""
-    ancestors: set[int] = set()
-    pid = os.getpid()
-    while pid > 1 and pid not in ancestors:
-        ancestors.add(pid)
-        try:
-            with open(f'/proc/{pid}/stat', 'r', encoding='utf-8') as f:
-                # Field 4 (1-indexed) after comm ') ' is ppid
-                after_comm = f.read().rsplit(')', 1)[1].strip().split()
-                pid = int(after_comm[1])
-        except Exception:
-            break
-    return ancestors
-
-
-def _matching_pids(pattern: str) -> List[int]:
-    """Return running PIDs matching `pattern` in cmdline, excluding ancestors."""
-    ancestors = _ancestor_pids()
+def _matching_pids(pattern: str, process_group: int) -> List[int]:
+    """Find processes belonging to the current Gazebo launch."""
     out: List[int] = []
     for entry in os.listdir('/proc'):
         if not entry.isdigit():
             continue
         pid = int(entry)
-        if pid in ancestors:
-            continue
         try:
+            if os.getpgid(pid) != process_group:
+                continue
             with open(f'/proc/{pid}/cmdline', 'rb') as f:
                 cmd = f.read().replace(b'\x00', b' ').decode('utf-8', errors='ignore')
-        except Exception:
+        except OSError:
             continue
         if pattern in cmd:
             out.append(pid)
     return out
 
 
-def _signal_matching(pattern: str, sig: int) -> None:
-    for pid in _matching_pids(pattern):
+def _signal_matching(pattern: str, sig: int, process_group: int) -> None:
+    for pid in _matching_pids(pattern, process_group):
         try:
             os.kill(pid, sig)
-        except Exception:
+        except ProcessLookupError:
             pass
-
-
-def _kill_patterns() -> None:
-    patterns = (
-        'gzserver',
-        'gzclient',
-        'ros2 launch',
-        'robot_state_publisher',
-        'quadruped_controller_node',
-        'sim_state_adapter',
-        'sim_motion_adapter',
-        'target_actor_controller',
-        'dynamic_obstacle_manager',
-        'yolo_bytetrack_node',
-        'lidar_scan_node',
-        'camera_lidar_fusion_node',
-        'behavior_manager_node',
-        'local_planner_node',
-        'tracking_controller_node',
-        'velocity_smoother_node',
-        'safety_supervisor_node',
-        'gesture_node',
-        'dashboard_bridge_node',
-        'go2_sport_driver_node',
-        'go2_sensor_driver_node',
-        'go2_camera_driver_node',
-        'nav2_goal_bridge',
-        'dynamic_obstacle_costmap_bridge',
-        'lifecycle_manager',
-        'controller_server',
-        'planner_server',
-        'bt_navigator',
-        'behavior_server',
-        'smoother_server',
-        'collision_monitor',
-        'velocity_smoother',
-        'spawner',
-    )
-    ancestors = _ancestor_pids()
-    for entry in os.listdir('/proc'):
-        if not entry.isdigit():
-            continue
-        pid = int(entry)
-        if pid in ancestors:
-            continue
-        try:
-            with open(f'/proc/{pid}/cmdline', 'rb') as f:
-                cmd = f.read().replace(b'\x00', b' ').decode('utf-8', errors='ignore')
-        except Exception:
-            continue
-        if any(pat in cmd for pat in patterns):
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except Exception:
-                pass
 
 
 @contextmanager
 def managed_launch(cmd: List[str], log_path: str):
-    """Launch ros2 process group and guarantee full cleanup on exit."""
-    _kill_patterns()
-    time.sleep(0.5)
+    """Stop only the benchmark's launch session."""
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
-    log_f = open(log_path, 'w', encoding='utf-8')
-    proc = subprocess.Popen(
-        cmd,
-        stdout=log_f,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-    )
-    try:
-        yield proc
-    finally:
+    with open(log_path, 'w', encoding='utf-8') as log:
+        proc = subprocess.Popen(
+            cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+        )
         try:
-            pgid = os.getpgid(proc.pid)
-            os.killpg(pgid, signal.SIGTERM)
-            proc.wait(timeout=5.0)
-        except Exception:
+            yield proc
+        finally:
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGINT)
+                try:
+                    proc.wait(timeout=12.0)
+                except subprocess.TimeoutExpired:
+                    pass
             try:
-                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-            except Exception:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
                 pass
-        _kill_patterns()
-        time.sleep(0.5)
-        log_f.close()
+            proc.wait()
 
 
 def _spin_for(executor: SingleThreadedExecutor, duration_wall: float) -> None:
@@ -354,7 +278,7 @@ def _sim_launch_cmd(
     world: str,
     trajectory: str,
     planner_mode: str = 'v2_dwa',
-    sim_mode: str = 'quadruped',
+    sim_mode: Optional[str] = None,
     perception_backend: str = 'pytorch',
     enable_gesture: bool = False,
     enable_dashboard: bool = False,
@@ -365,7 +289,11 @@ def _sim_launch_cmd(
         'ros2', 'launch', 'go2_bringup', 'tracking_sim.launch.py',
         f'world:={world}',
         'headless:=true',
-        f'sim_mode:={sim_mode}',
+        f"sim_mode:={sim_mode or os.environ.get('GO2_E2E_SIM_MODE', 'quadruped')}",
+        f"sim_camera_profile:={os.environ.get('GO2_E2E_CAMERA_PROFILE', 'standard')}",
+        f"quadruped_tuning:={os.environ.get('GO2_E2E_QUADRUPED_TUNING', 'false')}",
+        f"perception_device:={os.environ.get('GO2_E2E_PERCEPTION_DEVICE', 'cuda:0')}",
+        f"perception_imgsz:={os.environ.get('GO2_E2E_PERCEPTION_IMGSZ', '')}",
         f'trajectory:={trajectory}',
         f'planner_mode:={planner_mode}',
         f'perception_backend:={perception_backend}',
@@ -565,7 +493,7 @@ def run_scenario_3_static_obstacles(log_dir: str) -> Dict[str, Any]:
 def run_scenario_4_occlusion_and_timeout(log_dir: str) -> Dict[str, Any]:
     """4. Short-term occlusion -> searching -> recovery AND disappearance search-timeout safe stop."""
     cmd = _sim_launch_cmd(world='tracking_obstacles', trajectory='static', planner_mode='v2_dwa')
-    with managed_launch(cmd, os.path.join(log_dir, '4_occlusion_timeout.log')):
+    with managed_launch(cmd, os.path.join(log_dir, '4_occlusion_timeout.log')) as launch_proc:
         monitor = BenchmarkMonitorNode(use_sim_time=True)
         executor = SingleThreadedExecutor()
         executor.add_node(monitor)
@@ -583,7 +511,7 @@ def run_scenario_4_occlusion_and_timeout(log_dir: str) -> Dict[str, Any]:
 
             # Phase B: guarantee controlled short-term occlusion -> OCCLUDED_PREDICT -> SEARCHING -> TRACKING recovery
             # Freeze target_actor_controller so we can place target_person behind wall & restore cleanly
-            _signal_matching('target_actor_controller', signal.SIGSTOP)
+            _signal_matching('target_actor_controller', signal.SIGSTOP, launch_proc.pid)
             recovery_states: List[int] = []
             try:
                 _set_entity_pose(monitor, executor, 'target_person', -3.2, -4.8, 0.0)
@@ -643,7 +571,7 @@ def run_scenario_4_occlusion_and_timeout(log_dir: str) -> Dict[str, Any]:
                 final_cmd = monitor.latest_cmd_vel or (9.9, 9.9, 9.9)
                 final_locked_id = int(monitor.latest_behavior.locked_target_id) if monitor.latest_behavior else -99
             finally:
-                _signal_matching('target_actor_controller', signal.SIGCONT)
+                _signal_matching('target_actor_controller', signal.SIGCONT, launch_proc.pid)
 
             # Phase A: re-acquire lock in front of robot, then run natural occlude_pillar trajectory
             rx, ry, ryaw = monitor.latest_odom[:3] if monitor.latest_odom else (0.0, 0.0, 0.0)
@@ -798,7 +726,7 @@ def run_scenario_6_and_7_gesture_dashboard_faults(log_dir: str) -> List[Dict[str
         dashboard_port=18081,
     )
     results: List[Dict[str, Any]] = []
-    with managed_launch(cmd, os.path.join(log_dir, '6_7_gesture_dashboard_faults.log')):
+    with managed_launch(cmd, os.path.join(log_dir, '6_7_gesture_dashboard_faults.log')) as launch_proc:
         monitor = BenchmarkMonitorNode(use_sim_time=True)
         executor = SingleThreadedExecutor()
         executor.add_node(monitor)
@@ -884,7 +812,7 @@ def run_scenario_6_and_7_gesture_dashboard_faults(log_dir: str) -> List[Dict[str
             _spin_for(executor, 0.6)
 
             # 7a: Drop /control/cmd_vel (> 200 ms) by pausing velocity_smoother_node
-            _signal_matching('velocity_smoother_node', signal.SIGSTOP)
+            _signal_matching('velocity_smoother_node', signal.SIGSTOP, launch_proc.pid)
             cmd_timeout_seen = False
             cmd_timeout_zero = False
             t_f = time.monotonic()
@@ -895,12 +823,12 @@ def run_scenario_6_and_7_gesture_dashboard_faults(log_dir: str) -> List[Dict[str
                     if monitor.latest_cmd_vel and max(abs(v) for v in monitor.latest_cmd_vel) < 1e-4:
                         cmd_timeout_zero = True
                         break
-            _signal_matching('velocity_smoother_node', signal.SIGCONT)
+            _signal_matching('velocity_smoother_node', signal.SIGCONT, launch_proc.pid)
             _spin_for(executor, 0.5)
             cmd_timeout_cleared = bool(monitor.latest_safety and not monitor.latest_safety.cmd_timeout)
 
             # 7b: Drop /scan (> 500 ms) by pausing lidar_scan_node
-            _signal_matching('lidar_scan_node', signal.SIGSTOP)
+            _signal_matching('lidar_scan_node', signal.SIGSTOP, launch_proc.pid)
             scan_timeout_seen = False
             scan_timeout_zero = False
             t_f = time.monotonic()
@@ -911,7 +839,7 @@ def run_scenario_6_and_7_gesture_dashboard_faults(log_dir: str) -> List[Dict[str
                     if monitor.latest_cmd_vel and max(abs(v) for v in monitor.latest_cmd_vel) < 1e-4:
                         scan_timeout_zero = True
                         break
-            _signal_matching('lidar_scan_node', signal.SIGCONT)
+            _signal_matching('lidar_scan_node', signal.SIGCONT, launch_proc.pid)
             _spin_for(executor, 0.6)
             scan_timeout_cleared = bool(monitor.latest_safety and not monitor.latest_safety.sensor_timeout)
 
@@ -951,8 +879,8 @@ def run_scenario_6_and_7_gesture_dashboard_faults(log_dir: str) -> List[Dict[str
             })
             return results
         finally:
-            _signal_matching('velocity_smoother_node', signal.SIGCONT)
-            _signal_matching('lidar_scan_node', signal.SIGCONT)
+            _signal_matching('velocity_smoother_node', signal.SIGCONT, launch_proc.pid)
+            _signal_matching('lidar_scan_node', signal.SIGCONT, launch_proc.pid)
             executor.shutdown()
             monitor.destroy_node()
 
@@ -1046,7 +974,14 @@ def run_scenario_8b_real_dry_run(log_dir: str) -> Dict[str, Any]:
                 'cmd_vel_publishers': cmd_vel_pubs,
             }
             assertions = {
-                'hardware_tx_strictly_locked': sport_status.get('allow_hardware_tx') is False,
+                'hardware_tx_strictly_locked': (
+                    sport_status.get('allow_hardware_tx') is False
+                    and sport_status.get('tx_blocked') is True
+                    and sport_status.get('dry_run') is True
+                    and all(sport_status.get(field) == 0 for field in (
+                        'tx_move_count', 'tx_stop_count', 'tx_balance_stand_count', 'tx_damp_count',
+                    ))
+                ),
                 'camera_mock_streaming': monitor.counts['camera'] >= 5,
                 'odom_streaming': monitor.counts['odom'] >= 5,
                 'behavior_and_safety_active': monitor.counts['behavior'] >= 3 and monitor.counts['safety'] >= 3,
@@ -1078,8 +1013,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     os.makedirs(args.output_dir, exist_ok=True)
-    log_dir = os.path.join('/tmp', 'go2_e2e_logs')
-    os.makedirs(log_dir, exist_ok=True)
+    log_dir = tempfile.mkdtemp(prefix='go2_e2e_', dir=args.output_dir)
 
     rclpy.init()
     scenarios: List[Dict[str, Any]] = []
@@ -1106,11 +1040,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 if not r['passed']:
                     print(f"  Assertions: {r['assertions']}", flush=True)
     finally:
-        _kill_patterns()
         rclpy.try_shutdown()
 
     env_meta = {
-        'os': 'Ubuntu 22.04 WSL2',
+        'os': platform.freedesktop_os_release().get('PRETTY_NAME', 'Linux'),
+        'kernel': platform.release(),
+        'sim_mode': os.environ.get('GO2_E2E_SIM_MODE', 'quadruped'),
+        'sim_camera_profile': os.environ.get('GO2_E2E_CAMERA_PROFILE', 'standard'),
+        'quadruped_tuning': os.environ.get('GO2_E2E_QUADRUPED_TUNING', 'false'),
+        'perception_device': os.environ.get('GO2_E2E_PERCEPTION_DEVICE', 'cuda:0'),
+        'perception_imgsz': os.environ.get('GO2_E2E_PERCEPTION_IMGSZ') or None,
         'rmw': os.environ.get('RMW_IMPLEMENTATION', 'rmw_fastrtps_cpp'),
         'ros_domain_id': os.environ.get('ROS_DOMAIN_ID', '92'),
         'scenario_filter': args.scenario,

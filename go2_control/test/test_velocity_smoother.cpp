@@ -100,6 +100,26 @@ TEST(VelocitySmootherTest, SCurveAccelDecelAndJerkClamping) {
   EXPECT_NEAR(res.output_cmd.vx, 0.0, 1e-3);
 }
 
+TEST(VelocitySmootherTest, StoppingASearchTurnDoesNotReverseDirection) {
+  const auto cfg = makeSmootherConfig();
+  const double dt = 0.02;
+  for (const double direction : {-1.0, 1.0}) {
+    VelocitySmoother smoother(cfg);
+    for (int tick = 0; tick < 200; ++tick) {
+      smoother.step(Twist2D{0.0, 0.0, direction * 0.45}, dt, false);
+    }
+
+    SmootherStepResult result;
+    for (int tick = 0; tick < 40; ++tick) {
+      result = smoother.step(Twist2D{}, dt, true);
+      EXPECT_GE(direction * result.output_cmd.wz, 0.0);
+      EXPECT_LE(std::abs(result.output_jerk.wz), cfg.wz_axis.max_jerk + 1e-5);
+    }
+    EXPECT_DOUBLE_EQ(result.output_cmd.wz, 0.0);
+    EXPECT_DOUBLE_EQ(result.output_accel.wz, 0.0);
+  }
+}
+
 TEST(VelocitySmootherTest, WatchdogTimeoutBypassAndBehaviorArbitration) {
   SmootherSourceInput src;
   src.has_behavior = true;
