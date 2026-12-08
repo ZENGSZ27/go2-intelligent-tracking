@@ -121,6 +121,7 @@ class YoloByteTrackNode(Node):
         self.declare_parameter('iou_thresh', 0.45)
         self.declare_parameter('tracker_config', 'config/bytetrack_go2.yaml')
         self.declare_parameter('use_ultralytics_tracker', True)
+        self.declare_parameter('short_gap_reassociation_sec', 0.0)
         self.declare_parameter('track_high_thresh', 0.45)
         self.declare_parameter('track_low_thresh', 0.15)
         self.declare_parameter('new_track_thresh', 0.50)
@@ -205,6 +206,7 @@ class YoloByteTrackNode(Node):
             iou_thresh=float(p('iou_thresh')),
             tracker_config=_resolve_package_path(str(p('tracker_config'))),
             use_ultralytics_tracker=bool(p('use_ultralytics_tracker')),
+            short_gap_reassociation_sec=float(p('short_gap_reassociation_sec')),
             track_high_thresh=float(p('track_high_thresh')),
             track_low_thresh=float(p('track_low_thresh')),
             new_track_thresh=float(p('new_track_thresh')),

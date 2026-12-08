@@ -1,0 +1,8 @@
+{
+  "source_commit": "d73eba9",
+  "source_dirty": true,
+  "tracker": "Native BYTETracker with bounded short-gap association",
+  "short_gap_reassociation_sec": 0.2,
+  "hardware_connected": false,
+  "note": "Before conservative ambiguity guard review correction; still FAIL, 79.9% tracked. Not sustained stability acceptance."
+}

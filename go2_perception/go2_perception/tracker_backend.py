@@ -47,6 +47,7 @@ class PerceptionConfig:
 
     tracker_config: str = 'config/bytetrack_go2.yaml'
     use_ultralytics_tracker: bool = True
+    short_gap_reassociation_sec: float = 0.0
     track_high_thresh: float = 0.45
     track_low_thresh: float = 0.15
     new_track_thresh: float = 0.50
@@ -143,6 +144,7 @@ def _create_simple_bytetrack(cfg: PerceptionConfig) -> SimpleByteTracker:
         new_track_thresh=cfg.new_track_thresh,
         track_buffer=cfg.track_buffer,
         match_thresh=cfg.match_thresh,
+        short_gap_reassociation_sec=cfg.short_gap_reassociation_sec,
     )
 
 
@@ -203,6 +205,16 @@ class PyTorchUltralyticsBackend(DetectorTrackerBackend):
         self._class_ids, self._id_to_name = resolve_target_class_ids(cfg.target_classes, model_names)
         self._tracker_yaml = os.path.expanduser(cfg.tracker_config)
         self._simple_tracker = None if cfg.use_ultralytics_tracker else _create_simple_bytetrack(cfg)
+        self._short_gap_tracker = None
+        if cfg.use_ultralytics_tracker and cfg.short_gap_reassociation_sec > 0.0:
+            from types import SimpleNamespace
+            import yaml
+            from ultralytics.trackers.byte_tracker import BYTETracker
+            from go2_perception.short_gap_tracker import ShortGapByteTracker
+            with open(self._tracker_yaml, encoding='utf-8') as stream:
+                options = yaml.safe_load(stream)
+            self._short_gap_tracker = ShortGapByteTracker(
+                BYTETracker(SimpleNamespace(**options)), cfg.short_gap_reassociation_sec)
         self._infer_conf = min(float(cfg.conf_thresh), float(cfg.low_conf_thresh))
 
     def detect_and_track(self, frame_bgr: np.ndarray) -> List[TrackedDetection]:
@@ -217,6 +229,19 @@ class PyTorchUltralyticsBackend(DetectorTrackerBackend):
         }
         if self._use_half:
             kwargs['half'] = True
+
+        if self._short_gap_tracker is not None:
+            results = self._model.predict(**kwargs)
+            if not results:
+                return []
+            detections = results[0].boxes.cpu().numpy()
+            tracks = self._short_gap_tracker.update(detections, frame_bgr)
+            return [TrackedDetection(
+                track_id=int(row[4]), class_id=int(row[6]),
+                class_name=self._id_to_name.get(int(row[6]), str(int(row[6]))),
+                confidence=float(row[5]),
+                bbox=tuple(float(v) for v in detections.xyxy[int(row[-1])]),
+            ) for row in tracks]
 
         if self._simple_tracker is None:
             results = self._model.track(

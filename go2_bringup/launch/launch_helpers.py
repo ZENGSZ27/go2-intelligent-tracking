@@ -130,6 +130,8 @@ def build_core_perception_fusion_behavior(
                 'model_path': model_path,
                 'device': perception_device,
                 'publish_debug_image': bool_str(publish_debug_image),
+                'use_ultralytics_tracker': 'true',
+                'short_gap_reassociation_sec': '0.0' if enable_target_recovery else '0.2',
             },
         ),
         include_launch(

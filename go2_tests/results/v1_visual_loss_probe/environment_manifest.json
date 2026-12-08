@@ -1,0 +1,10 @@
+{
+  "source_commit": "d73eba9",
+  "diagnostic_only": true,
+  "additional_image_observer": true,
+  "frames_captured": 250,
+  "offline_full_frame_ge_025": 220,
+  "offline_roi_rescues_ge_035": 11,
+  "roi_adopted": false,
+  "note": "JPEG90 saved frames perturb detector scores; offline scores identify candidates, not exact raw-frame reproduction. Actual online event log is authoritative for target absence."
+}

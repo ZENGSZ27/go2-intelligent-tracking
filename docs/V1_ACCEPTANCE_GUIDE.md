@@ -113,6 +113,8 @@ SDK2 后端返回成功码不等于已测得机器人实际停止；必须同时
 
 Gazebo Classic 默认启用 `sim_world.launch.py` 的 `monotonic_gazebo_clock:=true`：独立库只在 `gzserver` 中将 Gazebo 的运行计时锚定到单调时钟，避免 WSL 系统日历时间回退时物理循环等待追平。系统时间、libc 时钟、ROS 消息时间戳与安全看门狗不变；需要对照原始 Gazebo 时可直接启动该仿真 launch 并设置 `monotonic_gazebo_clock:=false`。构建需安装 `gazebo_dev`（Gazebo 11 开发包），缺少修复库时启动会明确报错。它改善仿真计时，不能替代检测保持率与完整长跑验收。
 
+V1 的 PyTorch 感知保留原生 ByteTrack，并启用 `short_gap_reassociation_sec=0.2`；ONNX 使用现有两阶段跟踪器的同类受限关联。只对当前真实弱检测框进行短缺失关联，空帧仍停车，不补预测框或抬高分数。原生跟踪器补关联还要求弱候选和历史丢失 ID 均唯一，多候选歧义保持停止。非 V1 默认关闭此关联（`0.0`）。这项单测修复尚未使 60 秒持续跟踪验收通过。
+
 - 历史基线：`d2009e5`，原始全栈报告及 `main` 保留。
 - 本轮修改：`fix/v1-acceptance`，分逻辑提交代码、回归测试、验收入口和文档，供 PR 评审。
 - Gazebo JSON 报告记录源提交、源码是否有未提交修改、DDS domain、规划模式、真实检测后端和 `physical_hardware_tested=false`。

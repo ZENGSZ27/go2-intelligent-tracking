@@ -42,6 +42,8 @@ def generate_launch_description():
             default_value='true',
             description='Whether to publish /perception/debug_image overlay',
         ),
+        DeclareLaunchArgument('use_ultralytics_tracker', default_value='true'),
+        DeclareLaunchArgument('short_gap_reassociation_sec', default_value='0.0'),
         Node(
             package='go2_perception',
             executable='yolo_bytetrack_node',
@@ -55,6 +57,8 @@ def generate_launch_description():
                     'model_path': LaunchConfiguration('model_path'),
                     'device': LaunchConfiguration('device'),
                     'publish_debug_image': LaunchConfiguration('publish_debug_image'),
+                    'use_ultralytics_tracker': LaunchConfiguration('use_ultralytics_tracker'),
+                    'short_gap_reassociation_sec': LaunchConfiguration('short_gap_reassociation_sec'),
                 },
             ],
         ),

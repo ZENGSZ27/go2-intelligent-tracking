@@ -165,6 +165,11 @@ def test_v1_launch_disables_target_recovery(launch_name, planner_mode, expected)
             source = action.launch_description_source
             location = _eval_subst(getattr(source, '_LaunchDescriptionSource__location',
                                             source.location), context)
+            if location.endswith('/perception.launch.py'):
+                arguments = dict(action.launch_arguments)
+                assert _eval_subst(arguments['use_ultralytics_tracker'], context) == 'true'
+                assert float(_eval_subst(arguments['short_gap_reassociation_sec'], context)) == (
+                    0.0 if expected == 'true' else 0.2)
             if location.endswith('/behavior.launch.py'):
                 arguments = dict(action.launch_arguments)
                 assert _eval_subst(arguments['enable_target_recovery'], context) == expected
