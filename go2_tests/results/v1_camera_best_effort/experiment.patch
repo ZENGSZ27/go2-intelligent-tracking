@@ -1,0 +1,140 @@
+diff --git a/go2_bringup/launch/tracking_sim.launch.py b/go2_bringup/launch/tracking_sim.launch.py
+index eb6cc7d..46947cf 100644
+--- a/go2_bringup/launch/tracking_sim.launch.py
++++ b/go2_bringup/launch/tracking_sim.launch.py
+@@ -71,6 +71,7 @@ def _launch_setup(context, *args, **kwargs):
+                 'odom_noise_enabled': bool_str(odom_noise),
+                 'target_speed_mps': target_speed,
+                 'accept_cmd_vel_fallback': 'true',
++                'camera_best_effort': LaunchConfiguration('camera_best_effort'),
+             },
+         ),
+     ]
+@@ -215,6 +216,7 @@ def generate_launch_description():
+         ),
+         DeclareLaunchArgument('publish_debug_image', default_value='true', description='Publish /perception/debug_image'),
+         DeclareLaunchArgument('enable_padded_redetection', default_value='false', description='Experimental current-frame padded YOLO second pass (V1 native tracker only)'),
++        DeclareLaunchArgument('camera_best_effort', default_value='false', description='Experimental best-effort depth-one camera publisher'),
+         DeclareLaunchArgument('dashboard_port', default_value='8080', description='Dashboard HTTP/WS port'),
+         DeclareLaunchArgument('odom_noise_enabled', default_value='false', description='Enable odom drift/noise in sim'),
+         DeclareLaunchArgument('target_speed_mps', default_value='0.28', description='Simulated target person speed (m/s)'),
+diff --git a/go2_description/urdf/go2_edu.urdf.xacro b/go2_description/urdf/go2_edu.urdf.xacro
+index fd22d11..a4b9444 100644
+--- a/go2_description/urdf/go2_edu.urdf.xacro
++++ b/go2_description/urdf/go2_edu.urdf.xacro
+@@ -1,6 +1,7 @@
+ <?xml version="1.0"?>
+ <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="go2_edu">
+   <xacro:arg name="sim_mode" default="quadruped"/>
++  <xacro:arg name="camera_best_effort" default="false"/>
+   <xacro:property name="sim_mode" value="$(arg sim_mode)"/>
+ 
+   <xacro:include filename="$(find go2_description)/urdf/go2_edu_body.urdf.xacro"/>
+@@ -125,6 +126,17 @@
+         <ros>
+           <remapping>image_raw:=/camera/image_raw</remapping>
+           <remapping>camera_info:=/camera/camera_info</remapping>
++          <xacro:if value="$(arg camera_best_effort)">
++            <qos>
++              <topic name="/camera/image_raw">
++                <publisher>
++                  <reliability>best_effort</reliability>
++                  <history depth="1">keep_last</history>
++                  <durability>volatile</durability>
++                </publisher>
++              </topic>
++            </qos>
++          </xacro:if>
+         </ros>
+         <camera_name>camera</camera_name>
+         <frame_name>camera_optical_frame</frame_name>
+diff --git a/go2_simulation/launch/sim_world.launch.py b/go2_simulation/launch/sim_world.launch.py
+index 8b60012..5cd3787 100644
+--- a/go2_simulation/launch/sim_world.launch.py
++++ b/go2_simulation/launch/sim_world.launch.py
+@@ -68,6 +68,7 @@ def _launch_setup(context, *args, **kwargs):
+             xacro_file,
+             ' ',
+             f'sim_mode:={sim_mode}',
++            ' camera_best_effort:=', LaunchConfiguration('camera_best_effort'),
+         ]),
+         value_type=str,
+     )
+@@ -280,6 +281,8 @@ def generate_launch_description():
+             default_value='true',
+             description='Pace Gazebo Classic with a monotonic clock across system time corrections',
+         ),
++        DeclareLaunchArgument('camera_best_effort', default_value='false',
++                              description='Use best-effort depth-one RGB publisher QoS'),
+         DeclareLaunchArgument(
+             'sim_mode',
+             default_value='quadruped',
+diff --git a/go2_tests/go2_tests/v1_acceptance.py b/go2_tests/go2_tests/v1_acceptance.py
+index 07bf304..f554f91 100644
+--- a/go2_tests/go2_tests/v1_acceptance.py
++++ b/go2_tests/go2_tests/v1_acceptance.py
+@@ -11,6 +11,7 @@ import sys
+ from go2_interfaces.msg import BehaviorState
+ import rclpy
+ from rclpy.executors import SingleThreadedExecutor
++from rclpy.qos import ReliabilityPolicy
+ 
+ from go2_tests.benchmark_runner import (
+     _lock_target_near_gt, _send_trajectory, _sim_launch_cmd, _spin_sim_time,
+@@ -103,10 +104,11 @@ def owned_simulation(command, log_path):
+ 
+ 
+ def run_tracking(trajectory, log_dir, duration_sec=15.0, stability=False, run_number=1,
+-                 padded_redetection=False):
++                 padded_redetection=False, camera_best_effort=False):
+     command = _sim_launch_cmd('tracking_open', 'static', planner_mode='v1_safety_zone',
+                               enable_gesture=False, enable_dashboard=False)
+     command.append(f'enable_padded_redetection:={str(padded_redetection).lower()}')
++    command.append(f'camera_best_effort:={str(camera_best_effort).lower()}')
+     with owned_simulation(command, log_dir / f'v1_{trajectory}_{run_number}.log') as process:
+         monitor = BenchmarkMonitorNode(use_sim_time=True)
+         executor = SingleThreadedExecutor()
+@@ -128,6 +130,18 @@ def run_tracking(trajectory, log_dir, duration_sec=15.0, stability=False, run_nu
+                 checks.update(stability_assertions(metrics))
+             checks['single_safety_cmd_vel_authority'] = publishers == ['safety_supervisor_node']
+             checks['v1_planner_active'] = 'v1_safety_zone' in monitor.latest_nav_status
++            if camera_best_effort:
++                camera_publishers = monitor.get_publishers_info_by_topic('/camera/image_raw')
++                metrics['camera_publisher_qos'] = [dict(node=pub.node_name,
++                    reliability=pub.qos_profile.reliability.name,
++                    history=pub.qos_profile.history.name, depth=pub.qos_profile.depth)
++                    for pub in camera_publishers]
++                # Fast DDS endpoint discovery reports history/depth as UNKNOWN;
++                # record it honestly instead of treating absent data as depth 1.
++                # The requested keep_last(1) policy is also checked in the URDF.
++                checks['camera_publisher_best_effort'] = (
++                    len(camera_publishers) == 1 and
++                    camera_publishers[0].qos_profile.reliability == ReliabilityPolicy.BEST_EFFORT)
+             return dict(name=f'v1_{trajectory}_tracking_run_{run_number}', passed=all(checks.values()),
+                         assertions=checks, metrics=metrics,
+                         summary=f"tracked={metrics['tracked_ratio']:.1%} "
+@@ -146,6 +160,7 @@ def main(argv=None):
+     parser.add_argument('--repetitions', type=int, default=1)
+     parser.add_argument('--stability', action='store_true')
+     parser.add_argument('--padded-redetection', action='store_true')
++    parser.add_argument('--camera-best-effort', action='store_true')
+     args = parser.parse_args(argv)
+     if args.duration_sec < 15.0 or args.repetitions < 1:
+         parser.error('duration-sec must be >=15 and repetitions must be >=1')
+@@ -180,7 +195,7 @@ def main(argv=None):
+             print(f'Running V1 {trajectory}, run {repeat}, {args.duration_sec:g}s...', flush=True)
+             try:
+                 result = run_tracking(trajectory, log_dir, args.duration_sec, args.stability, repeat,
+-                                      args.padded_redetection)
++                                      args.padded_redetection, args.camera_best_effort)
+             except Exception as error:
+                 result = dict(name=f'v1_{trajectory}_tracking', passed=False,
+                               summary=str(error), assertions={'scenario_completed': False})
+@@ -200,6 +215,7 @@ def main(argv=None):
+             'duration_sec': args.duration_sec, 'repetitions': args.repetitions,
+             'stability_gate': args.stability,
+             'enable_padded_redetection': args.padded_redetection,
++            'camera_best_effort': args.camera_best_effort,
+             'camera_note': 'Headless Gazebo camera; 8 FPS is this simulation gate, not the real-camera performance target.',
+             'v1_detection_grace_sec': 0.20,
+         })

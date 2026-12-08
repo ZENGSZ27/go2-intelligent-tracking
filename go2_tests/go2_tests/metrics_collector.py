@@ -67,7 +67,7 @@ class SamplePoint:
 class BenchmarkMonitorNode(Node):
     """Subscribes to all canonical ROS 2 streams and computes quantitative E2E metrics."""
 
-    def __init__(self, use_sim_time: bool = True) -> None:
+    def __init__(self, use_sim_time: bool = True, backend_cmd_topic: str = '/cmd_vel/smooth') -> None:
         super().__init__('qa_benchmark_monitor')
         if not self.has_parameter('use_sim_time'):
             self.declare_parameter('use_sim_time', use_sim_time)
@@ -106,7 +106,7 @@ class BenchmarkMonitorNode(Node):
         self.create_subscription(GestureCommand, '/perception/gesture', self._on_gesture, cmd_qos)
         self.create_subscription(Twist, '/control/cmd_vel', self._on_control_cmd, cmd_qos)
         self.create_subscription(Twist, '/cmd_vel', self._on_cmd_vel, cmd_qos)
-        self.create_subscription(Twist, '/cmd_vel/smooth', self._on_backend_cmd, cmd_qos)
+        self.create_subscription(Twist, backend_cmd_topic, self._on_backend_cmd, cmd_qos)
         self.create_subscription(SystemMetrics, '/dashboard/metrics', self._on_metrics, reliable_qos)
         self.create_subscription(String, '/navigation/status', self._on_nav_status, reliable_qos)
         self.create_subscription(String, '/driver/sport_status', self._on_sport_status, reliable_qos)

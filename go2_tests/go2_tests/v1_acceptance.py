@@ -103,12 +103,13 @@ def owned_simulation(command, log_path):
 
 
 def run_tracking(trajectory, log_dir, duration_sec=15.0, stability=False, run_number=1,
-                 padded_redetection=False):
+                 padded_redetection=False, sim_mode='quadruped'):
     command = _sim_launch_cmd('tracking_open', 'static', planner_mode='v1_safety_zone',
-                              enable_gesture=False, enable_dashboard=False)
+                              enable_gesture=False, enable_dashboard=False, sim_mode=sim_mode)
     command.append(f'enable_padded_redetection:={str(padded_redetection).lower()}')
     with owned_simulation(command, log_dir / f'v1_{trajectory}_{run_number}.log') as process:
-        monitor = BenchmarkMonitorNode(use_sim_time=True)
+        backend_topic = '/cmd_vel_planar' if sim_mode == 'kinematic' else '/cmd_vel/smooth'
+        monitor = BenchmarkMonitorNode(use_sim_time=True, backend_cmd_topic=backend_topic)
         executor = SingleThreadedExecutor()
         executor.add_node(monitor)
         try:
@@ -146,6 +147,7 @@ def main(argv=None):
     parser.add_argument('--repetitions', type=int, default=1)
     parser.add_argument('--stability', action='store_true')
     parser.add_argument('--padded-redetection', action='store_true')
+    parser.add_argument('--sim-mode', choices=('quadruped', 'kinematic'), default='quadruped')
     args = parser.parse_args(argv)
     if args.duration_sec < 15.0 or args.repetitions < 1:
         parser.error('duration-sec must be >=15 and repetitions must be >=1')
@@ -180,7 +182,7 @@ def main(argv=None):
             print(f'Running V1 {trajectory}, run {repeat}, {args.duration_sec:g}s...', flush=True)
             try:
                 result = run_tracking(trajectory, log_dir, args.duration_sec, args.stability, repeat,
-                                      args.padded_redetection)
+                                      args.padded_redetection, args.sim_mode)
             except Exception as error:
                 result = dict(name=f'v1_{trajectory}_tracking', passed=False,
                               summary=str(error), assertions={'scenario_completed': False})
@@ -194,7 +196,8 @@ def main(argv=None):
             'os': 'Ubuntu 22.04 WSL2', 'rmw': os.environ.get('RMW_IMPLEMENTATION'),
             'ros_domain_id': os.environ.get('ROS_DOMAIN_ID'), 'profile': 'V1',
             'planner_mode': 'v1_safety_zone', 'target_recovery': False,
-            'perception_backend': 'pytorch', 'sim_mode': 'quadruped',
+            'perception_backend': 'pytorch', 'sim_mode': args.sim_mode,
+            'backend_command_topic': '/cmd_vel_planar' if args.sim_mode == 'kinematic' else '/cmd_vel/smooth',
             'git_commit': source_commit, 'source_dirty': source_dirty,
             'physical_hardware_tested': False,
             'duration_sec': args.duration_sec, 'repetitions': args.repetitions,
