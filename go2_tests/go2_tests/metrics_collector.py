@@ -161,6 +161,7 @@ class BenchmarkMonitorNode(Node):
         self.behavior_history: List[int] = []
         self.safety_history: List[Tuple[bool, bool, bool, bool, int]] = []
         self.det_wall_times: List[float] = []
+        self.camera_wall_times: List[float] = []
         self.cmd_wall_times: List[float] = []
         self.behavior_wall_times: List[float] = []
         self.target_wall_times: List[float] = []
@@ -254,6 +255,8 @@ class BenchmarkMonitorNode(Node):
         now_w = time.monotonic()
         with self._lock:
             self.counts['camera'] += 1
+            if self._recording:
+                self.camera_wall_times.append(now_w)
             key = _stamp_key(msg.header.stamp)
             self._img_wall_by_stamp[key] = now_w
             if len(self._img_wall_by_stamp) > 200:
@@ -423,6 +426,7 @@ class BenchmarkMonitorNode(Node):
         with self._lock:
             samples = list(self.samples)
             det_t = list(self.det_wall_times)
+            camera_t = list(self.camera_wall_times)
             cmd_t = list(self.cmd_wall_times)
             behavior_t = list(self.behavior_wall_times)
             target_t = list(self.target_wall_times)
@@ -495,6 +499,8 @@ class BenchmarkMonitorNode(Node):
             'perception_to_control_p95_ms': percentile(lat_e2e, 0.95),
             'perception_to_control_max_ms': max(lat_e2e) if lat_e2e else None,
             'command_intervals': interval_statistics(cmd_t, window_start, window_end),
+            'camera_intervals': interval_statistics(camera_t, window_start, window_end),
+            'detection_intervals': interval_statistics(det_t, window_start, window_end),
             'behavior_intervals': interval_statistics(behavior_t, window_start, window_end),
             'target_intervals': interval_statistics(target_t, window_start, window_end),
             'backend_intervals': interval_statistics([event[0] for event in backend_events], window_start, window_end),
