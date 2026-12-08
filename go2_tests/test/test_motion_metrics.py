@@ -84,3 +84,20 @@ def test_stability_gate_rejects_command_gaps_and_unobserved_motion():
     metrics['command_intervals']['max_ms'] = 25.0
     metrics['backend_motion']['expected_motion_samples'] = 0
     assert not all(module.stability_assertions(metrics).values())
+
+
+def test_looping_workload_measures_travel_without_requiring_net_displacement():
+    import rclpy
+    from go2_tests.metrics_collector import BenchmarkMonitorNode, SamplePoint
+
+    rclpy.init()
+    monitor = BenchmarkMonitorNode(use_sim_time=False)
+    try:
+        monitor.samples = [SamplePoint(wall_sec=t, sim_sec=t, odom_xyyaw=(x, 0.0, 0.0))
+                           for t, x in [(0.0, 0.0), (1.0, 1.0), (2.0, 0.0)]]
+        statistics = monitor.summarize_window()
+        assert statistics['robot_displacement_m'] == 0.0
+        assert statistics['robot_path_length_m'] == 2.0
+    finally:
+        monitor.destroy_node()
+        rclpy.shutdown()

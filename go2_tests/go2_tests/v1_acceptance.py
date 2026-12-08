@@ -34,7 +34,7 @@ def tracking_assertions(metrics, elapsed, trajectory, duration_sec=15.0):
         'distance_error_within_limit': metrics['avg_fused_distance_error_m'] < (0.35 if trajectory == 'straight' else 0.40),
         'fused_distance_coverage_ge_80pct': metrics['valid_fused_distance_samples'] > 0
                                           and metrics['fused_distance_valid_ratio'] >= 0.80,
-        'robot_displacement_ge_1_5m': metrics['robot_displacement_m'] >= 1.5,
+        'robot_travel_ge_1_5m': metrics['robot_path_length_m'] >= 1.5,
         'tracked_ratio_within_limit': metrics['tracked_ratio'] >= (0.85 if trajectory == 'straight' else 0.90),
         'zero_collision_samples': metrics['collision_samples'] == 0,
         'positive_clearance': metrics['min_obstacle_clearance_m'] is not None and metrics['min_obstacle_clearance_m'] > 0.0,

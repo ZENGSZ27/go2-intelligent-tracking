@@ -9,12 +9,18 @@ def test_v1_acceptance_gate_requires_data_and_zero_collisions():
     metrics = dict(samples=750, visual_fps=10.0, control_hz=48.0,
                    perception_to_control_ms=50.0, tracked_ratio=0.99,
                    avg_fused_distance_error_m=0.12, robot_displacement_m=3.0,
+                   robot_path_length_m=3.0,
                    valid_fused_distance_samples=750, fused_distance_valid_ratio=1.0,
                    yaw_span_rad=0.4, avg_abs_bearing_rad=0.1,
                    gt_target_lateral_span_m=0.5,
                    collision_samples=0, min_obstacle_clearance_m=1.0,
                    behavior_states_visited=[1], counts=dict(camera=150, detections=150, target=150))
     assert all(criteria(metrics, 15.0, 'straight').values())
+    metrics['robot_displacement_m'] = 0.0
+    assert all(criteria(metrics, 60.0, 'straight', duration_sec=15.0).values())
+    metrics['robot_path_length_m'] = 0.0
+    assert not all(criteria(metrics, 15.0, 'straight').values())
+    metrics['robot_path_length_m'] = 3.0
     metrics['collision_samples'] = 1
     assert not all(criteria(metrics, 15.0, 'straight').values())
     metrics['collision_samples'] = 0

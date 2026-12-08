@@ -468,6 +468,8 @@ class BenchmarkMonitorNode(Node):
         odom_pts = [s.odom_xyyaw for s in samples if s.odom_xyyaw is not None]
         gt_target_y = [s.target_gt_xy[1] for s in samples if s.target_gt_xy is not None]
         disp_m = 0.0
+        path_m = sum(math.hypot(b[0] - a[0], b[1] - a[1])
+                     for a, b in zip(odom_pts, odom_pts[1:]))
         max_abs_y = 0.0
         yaw_span = 0.0
         if len(odom_pts) >= 2:
@@ -506,6 +508,7 @@ class BenchmarkMonitorNode(Node):
             'avg_gt_surface_distance_error_m': _mean(gt_surface_errs),
             'avg_abs_bearing_rad': _mean(abs_bearings),
             'robot_displacement_m': round(disp_m, 3),
+            'robot_path_length_m': round(path_m, 3),
             'max_abs_y_m': round(max_abs_y, 3),
             'gt_target_lateral_span_m': round(max(gt_target_y) - min(gt_target_y), 3) if gt_target_y else 0.0,
             'yaw_span_rad': round(yaw_span, 3),
