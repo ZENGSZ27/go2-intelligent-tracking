@@ -76,6 +76,8 @@ install(DIRECTORY
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_motion_smoother test/test_motion_smoother.cpp)
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_simulation_math test/test_simulation_math.py)
 endif()

@@ -7,6 +7,42 @@ from rclpy.node import Node
 from go2_behavior.behavior_manager_node import BehaviorManagerNode
 from go2_interfaces.msg import BehaviorState, GestureCommand, SafetyStatus, TargetArray, TargetState
 from go2_interfaces.srv import SetTargetLock, SetTrackingMode
+from rosgraph_msgs.msg import Clock as ClockMessage
+
+
+def test_behavior_heartbeat_continues_when_simulation_clock_is_slow():
+    rclpy.init(args=['--ros-args', '-p', 'use_sim_time:=true',
+                     '-r', '/clock:=/test_v1_slow_clock',
+                     '-r', '/behavior/state:=/test_v1_heartbeat'])
+    node = BehaviorManagerNode(node_name='test_behavior_steady_heartbeat')
+    probe = Node('test_v1_heartbeat_probe')
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
+    executor.add_node(probe)
+    times = []
+    probe.create_subscription(BehaviorState, '/test_v1_heartbeat',
+                              lambda _: times.append(time.monotonic()), 10)
+    clock_pub = probe.create_publisher(ClockMessage, '/test_v1_slow_clock', 10)
+    started = time.monotonic()
+    next_clock = started
+    simulation_tick = 0
+    try:
+        while time.monotonic() - started < 1.3:
+            if time.monotonic() >= next_clock:
+                message = ClockMessage()
+                message.clock.sec = 10
+                message.clock.nanosec = simulation_tick * 10000000
+                clock_pub.publish(message)
+                simulation_tick += 1
+                next_clock += 0.25
+            executor.spin_once(timeout_sec=0.005)
+        assert len(times) >= 12, f'Heartbeat stalled with slow /clock: {len(times)} messages'
+        assert max(b - a for a, b in zip(times, times[1:])) < 0.3
+    finally:
+        executor.shutdown()
+        probe.destroy_node()
+        node.destroy_node()
+        rclpy.shutdown()
 
 
 def test_behavior_manager_node_ros2_pub_sub_and_services():

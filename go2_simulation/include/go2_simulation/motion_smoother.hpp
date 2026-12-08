@@ -74,14 +74,17 @@ class MotionSmoother {
     return std::isfinite(val) ? val : 0.0;
   }
 
-  Twist2D clampElliptic(const Twist2D& raw, double* out_scale = nullptr) const {
+  Twist2D clampElliptic(const Twist2D& raw, double* out_scale = nullptr,
+                       bool apply_deadband = true) const {
     double vx = std::clamp(sanitize(raw.vx), cfg_.vx_min, cfg_.vx_max);
     double vy = std::clamp(sanitize(raw.vy), -cfg_.vy_max, cfg_.vy_max);
     double wz = std::clamp(sanitize(raw.wz), -cfg_.wz_max, cfg_.wz_max);
 
-    if (std::abs(vx) < cfg_.deadband_eps) vx = 0.0;
-    if (std::abs(vy) < cfg_.deadband_eps) vy = 0.0;
-    if (std::abs(wz) < cfg_.deadband_eps) wz = 0.0;
+    if (apply_deadband) {
+      if (std::abs(vx) < cfg_.deadband_eps) vx = 0.0;
+      if (std::abs(vy) < cfg_.deadband_eps) vy = 0.0;
+      if (std::abs(wz) < cfg_.deadband_eps) wz = 0.0;
+    }
 
     const double vx_denom = (vx >= 0.0) ? std::max(1e-6, cfg_.vx_max)
                                         : std::max(1e-6, std::abs(cfg_.vx_min));
@@ -153,7 +156,7 @@ class MotionSmoother {
     stepAxis(blended.wz, dt, cfg_.wz_axis, state_z_);
 
     Twist2D out_cmd{state_x_.v, state_y_.v, state_z_.v};
-    out_cmd = clampElliptic(out_cmd, nullptr);
+    out_cmd = clampElliptic(out_cmd, nullptr, false);
     state_x_.v = out_cmd.vx;
     state_y_.v = out_cmd.vy;
     state_z_.v = out_cmd.wz;
@@ -175,7 +178,9 @@ class MotionSmoother {
         (std::abs(target_v) < std::abs(st.v) && st.v * target_v >= 0.0);
     const double a_lim = decelerating ? ax.max_decel : ax.max_accel;
 
-    if (std::abs(v_err) <= cfg_.velocity_snap_eps &&
+    const double snap_velocity_eps = std::min(
+        cfg_.velocity_snap_eps, 0.25 * ax.max_jerk * dt * dt);
+    if (std::abs(v_err) <= snap_velocity_eps &&
         std::abs(st.a) <= cfg_.accel_snap_eps) {
       st.v = target_v;
       st.a = 0.0;

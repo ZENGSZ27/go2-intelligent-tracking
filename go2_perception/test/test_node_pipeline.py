@@ -100,6 +100,55 @@ def test_perception_pipeline_filtering_reid_and_overlay():
     assert not np.array_equal(overlay, frame)
 
 
+def test_worker_discards_results_that_expire_during_inference_and_recovers(monkeypatch):
+    import threading
+    from types import SimpleNamespace
+    import rclpy
+    from sensor_msgs.msg import Image
+    from std_msgs.msg import Header
+    from go2_perception.yolo_bytetrack_node import YoloByteTrackNode
+
+    rclpy.init(args=['--ros-args', '-p', 'backend:=mock',
+                     '-p', 'publish_debug_image:=false', '-p', 'max_frame_age_sec:=0.10',
+                     '-p', 'log_stats_interval_sec:=0.0'])
+    node = YoloByteTrackNode()
+    started, release = threading.Event(), threading.Event()
+    published = []
+    node._det_pub = SimpleNamespace(publish=published.append)
+    original = node.pipeline.process_frame
+    calls = [0]
+
+    def delayed_first_frame(**kwargs):
+        calls[0] += 1
+        if calls[0] == 1:
+            started.set()
+            assert release.wait(timeout=2.0)
+        return original(**kwargs)
+
+    monkeypatch.setattr(node.pipeline, 'process_frame', delayed_first_frame)
+    try:
+        first_header = Header()
+        first_header.stamp.sec = 1
+        frame = np.zeros((120, 160, 3), dtype=np.uint8)
+        node._on_image(bgr_to_ros_image(frame, first_header, msg_cls=Image))
+        assert started.wait(timeout=1.0)
+        time.sleep(0.15)  # The consumed frame expires while inference is running.
+        second_header = Header()
+        second_header.stamp.sec = 2
+        frame[20:110, 40:80] = (10, 40, 240)
+        node._on_image(bgr_to_ros_image(frame, second_header, msg_cls=Image))
+        release.set()
+        deadline = time.monotonic() + 2.0
+        while not any(message.header.stamp.sec == 2 for message in published) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert [message.header.stamp.sec for message in published] == [2]
+        assert node._expired_result_count == 1
+    finally:
+        release.set()
+        node.destroy_node()
+        rclpy.shutdown()
+
+
 def test_ros2_yolo_bytetrack_node_mock_pubsub():
     try:
         import rclpy

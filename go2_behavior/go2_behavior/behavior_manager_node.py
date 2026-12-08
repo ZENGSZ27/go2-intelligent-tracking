@@ -6,6 +6,7 @@ import math
 from typing import List, Optional
 
 import rclpy
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 
@@ -131,7 +132,10 @@ class BehaviorManagerNode(Node):
         )
 
         period = 1.0 / max(1.0, float(cfg.tick_hz))
-        self._timer = self.create_timer(period, self._on_timer)
+        # Heartbeats share the control/watchdog steady-time scheduling domain.
+        # _now_sec() still uses ROS time for the FSM and sensor timestamps.
+        self._timer = self.create_timer(
+            period, self._on_timer, clock=Clock(clock_type=ClockType.STEADY_TIME))
         self.get_logger().info(
             f'BehaviorManagerNode started @ {cfg.tick_hz:.1f} Hz '
             f'(auto_lock_on_start={cfg.auto_lock_on_start}, '
