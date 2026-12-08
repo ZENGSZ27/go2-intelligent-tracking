@@ -162,6 +162,8 @@ class BenchmarkMonitorNode(Node):
         self.safety_history: List[Tuple[bool, bool, bool, bool, int]] = []
         self.det_wall_times: List[float] = []
         self.camera_wall_times: List[float] = []
+        self.odom_wall_times: List[float] = []
+        self.target_gt_wall_times: List[float] = []
         self.cmd_wall_times: List[float] = []
         self.behavior_wall_times: List[float] = []
         self.target_wall_times: List[float] = []
@@ -274,12 +276,16 @@ class BenchmarkMonitorNode(Node):
         yaw = _quat_to_yaw(q.x, q.y, q.z, q.w)
         with self._lock:
             self.counts['odom'] += 1
+            if self._recording:
+                self.odom_wall_times.append(time.monotonic())
             self.latest_odom = (float(p.x), float(p.y), yaw, float(tw.linear.x), float(tw.linear.y), float(tw.angular.z))
             self._record_sample_locked()
 
     def _on_target_gt(self, msg: PoseStamped) -> None:
         with self._lock:
             self.counts['target_gt'] += 1
+            if self._recording:
+                self.target_gt_wall_times.append(time.monotonic())
             position = (float(msg.pose.position.x), float(msg.pose.position.y))
             stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
             if self.latest_target_gt is not None and self._target_gt_stamp is not None:
@@ -427,6 +433,8 @@ class BenchmarkMonitorNode(Node):
             samples = list(self.samples)
             det_t = list(self.det_wall_times)
             camera_t = list(self.camera_wall_times)
+            odom_t = list(self.odom_wall_times)
+            target_gt_t = list(self.target_gt_wall_times)
             cmd_t = list(self.cmd_wall_times)
             behavior_t = list(self.behavior_wall_times)
             target_t = list(self.target_wall_times)
@@ -500,6 +508,8 @@ class BenchmarkMonitorNode(Node):
             'perception_to_control_max_ms': max(lat_e2e) if lat_e2e else None,
             'command_intervals': interval_statistics(cmd_t, window_start, window_end),
             'camera_intervals': interval_statistics(camera_t, window_start, window_end),
+            'odom_intervals': interval_statistics(odom_t, window_start, window_end),
+            'target_gt_intervals': interval_statistics(target_gt_t, window_start, window_end),
             'detection_intervals': interval_statistics(det_t, window_start, window_end),
             'behavior_intervals': interval_statistics(behavior_t, window_start, window_end),
             'target_intervals': interval_statistics(target_t, window_start, window_end),

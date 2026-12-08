@@ -1,0 +1,16 @@
+{
+  "isolated_udp": {
+    "samples": 185,
+    "max_gap_ms": 150.112,
+    "expected": 200
+  },
+  "isolated_default": {
+    "samples": 177,
+    "max_gap_ms": 817.884,
+    "expected": 200
+  },
+  "transport": "UDPv4 loopback only",
+  "hardware_connected": false,
+  "socket_buffer_bytes": 8388608,
+  "source_commit": "76c1e02"
+}

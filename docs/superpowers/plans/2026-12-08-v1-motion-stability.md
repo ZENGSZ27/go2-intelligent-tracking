@@ -40,3 +40,11 @@ The first completed 60 s workloads at `a6bd230` failed (straight twice, curve on
 On 2026-12-08 the user explicitly selected: “漏检先停车并保留锁定，200 ms 内同一目标恢复可续跟；持续丢失则解锁”. This replaces immediate unlock on the first missed frame. It does not authorize movement on old estimates, prediction, search or a different identity. The short hold is PAUSED with zero output; its deadline uses a monotonic wall clock, expires before considering a late returning observation, and operator pause/stop/estop override it. Five focused tests and the actual ROS chain exercise the policy.
 
 Independent review constrained simulation velocity compensation to the original authorized direction AND calibrated effort, so it can suppress overspeed but cannot reverse or amplify obstacle-slowed commands. Invalid odometry disables feedback. All 14 packages and 184 checks / 177 independent tests passed before the detection-policy refinement; the complete suite will be rerun for the final revision.
+
+## Transport and source-cadence investigation
+
+The detection-policy revision passed the full build and 189 checks / 182 independent tests. Its 60 s curve replay still failed (46.8% tracking): camera/detection maximum gaps were 1179.696/1114.376 ms, while command maximum gap was 43.649 ms. This distinguishes upstream interruptions from a stalled command heartbeat.
+
+An isolated 720p/20 Hz transport comparison showed a smaller maximum gap with a loopback UDP/8 MiB profile, but the full replay did not validate that change (camera gap 969.636 ms, distance error 2.072 m). Runtime defaults were preserved. An offline 640/960 resolution comparison also failed to show an overall improvement. Both experiments and their failures are retained under `go2_tests/results/v1_udp_transport/`.
+
+Next measure odometry and target-ground-truth receipt intervals alongside images to distinguish whole-simulator pauses from image-only delivery interruptions. Sustained stability remains unproven; no new passing candidate tag is justified yet.
