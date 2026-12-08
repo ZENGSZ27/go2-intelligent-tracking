@@ -27,14 +27,17 @@ TEST(MotionSmootherTest, LowSpeedRampAccumulatesAndSettlesWithoutJerkSpikes) {
   EXPECT_LE(maximum_jerk, config.vx_axis.max_jerk + 1e-6);
 }
 
-TEST(VelocityFeedbackTest, RejectsSteadyGaitVelocityBiasInBothDirections) {
+TEST(VelocityFeedbackTest, ReducesGaitOverspeedWithinAuthorizedEffort) {
   go2_simulation::VelocityFeedback feedback;
   double actual = 0.08;
-  for (double desired : {0.20, -0.15, 0.05}) {
+  for (double desired : {0.20, -0.15, 0.12}) {
     for (int sample = 0; sample < 400; ++sample) {
       const double command = feedback.step(desired, actual, 0.02, true);
-      actual += (command + 0.08 - actual) * (0.02 / 0.15);
+      const double gait_bias = std::copysign(0.08, desired);
+      actual += (command + gait_bias - actual) * (0.02 / 0.15);
       ASSERT_LE(std::abs(command), 0.48);
+      ASSERT_LE(std::abs(command), std::abs(desired) * 1.08 + 1e-9);
+      ASSERT_GE(command * desired, 0.0);
     }
     EXPECT_NEAR(actual, desired, 0.01);
   }
@@ -45,6 +48,7 @@ TEST(VelocityFeedbackTest, BoundsCorrectionChangesAndClearsTrimAtStop) {
   double previous = 0.108;
   for (int sample = 0; sample < 100; ++sample) {
     const double command = feedback.step(0.10, 0.40, 0.02, true);
+    EXPECT_GE(command, 0.0) << "Feedback must not authorize reverse motion after forward safety arbitration";
     EXPECT_LE(std::abs(command - previous), 0.60 * 0.02 + 1e-9);
     previous = command;
   }

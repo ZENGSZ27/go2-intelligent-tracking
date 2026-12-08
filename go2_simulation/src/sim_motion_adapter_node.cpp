@@ -172,6 +172,12 @@ class SimMotionAdapterNode : public rclcpp::Node {
   }
 
   void odomCallback(const nav_msgs::msg::Odometry::ConstSharedPtr msg) {
+    if (!std::isfinite(msg->twist.twist.linear.x) || !std::isfinite(msg->twist.twist.linear.y)
+        || !std::isfinite(msg->twist.twist.angular.z)) {
+      has_odom_ = false;
+      linear_feedback_->reset();
+      return;
+    }
     odom_actual_.vx = MotionSmoother::sanitize(msg->twist.twist.linear.x);
     odom_actual_.vy = MotionSmoother::sanitize(msg->twist.twist.linear.y);
     odom_actual_.wz = MotionSmoother::sanitize(msg->twist.twist.angular.z);
@@ -298,6 +304,7 @@ class SimMotionAdapterNode : public rclcpp::Node {
          << "\"timed_out\":" << (timed_out ? "true" : "false") << ","
          << "\"estop_latched\":" << (estop_latched_ ? "true" : "false") << ","
          << "\"safety_ok\":" << (safety_ok ? "true" : "false") << ","
+         << "\"odom_fresh\":" << (odom_fresh ? "true" : "false") << ","
          << "\"cmd_age_ms\":" << (has_cmd_ ? cmd_age * 1000.0 : -1.0) << ","
          << "\"cmd_out\":{\"vx\":" << res.output_cmd.vx
          << ",\"vy\":" << res.output_cmd.vy << ",\"wz\":" << res.output_cmd.wz << "},"
