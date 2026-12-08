@@ -16,6 +16,7 @@ from go2_perception.coco_classes import (
 from go2_perception.geometry import (
     CameraIntrinsics,
     bbox_to_bearing,
+    bbox_iou,
     clamp_bbox,
     intrinsics_from_defaults,
 )
@@ -480,6 +481,7 @@ class PerceptionPipeline:
         self._allowed_classes = {
             normalize_class_name(c) for c in cfg.target_classes if normalize_class_name(c) not in ('', '*', 'all')
         }
+        self._recent_tracks = {}
         if cfg.warmup_on_start and self.backend.backend_name != 'mock':
             self.backend.warmup(cfg.default_width, cfg.default_height)
 
@@ -497,15 +499,27 @@ class PerceptionPipeline:
         cam = intrinsics or intrinsics_from_defaults(img_w, img_h, self.cfg.default_hfov_rad)
 
         tracked = self.backend.detect_and_track(frame_bgr)
+        self._recent_tracks = {
+            track_id: previous for track_id, previous in self._recent_tracks.items()
+            if 0.0 <= now_sec - previous[0] <= 0.35
+        }
         filtered: List[TrackedDetection] = []
         for det in tracked:
-            if det.confidence < self.cfg.conf_thresh:
-                continue
             if self._allowed_classes and normalize_class_name(det.class_name) not in self._allowed_classes:
                 continue
             clamped = clamp_bbox(det.bbox, img_w, img_h, min_size=2.0)
             if clamped is None:
                 continue
+            if det.confidence < self.cfg.conf_thresh:
+                previous = self._recent_tracks.get(det.track_id)
+                # ByteTrack's second association stage returns CURRENT low-score
+                # measurements. Preserve a recently verified, overlapping identity;
+                # never fill an empty frame or start a new weak detection.
+                if (det.confidence < self.cfg.low_conf_thresh or previous is None
+                        or previous[2] != det.class_name
+                        or bbox_iou(previous[1], clamped) < 0.30):
+                    continue
+            self._recent_tracks[det.track_id] = (now_sec, clamped, det.class_name)
             filtered.append(TrackedDetection(
                 track_id=det.track_id,
                 class_id=det.class_id,

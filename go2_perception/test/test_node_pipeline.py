@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 
-from go2_perception.bytetrack import RawDetection
+from go2_perception.bytetrack import RawDetection, TrackedDetection
 from go2_perception.geometry import intrinsics_from_defaults
 from go2_perception.image_codec import bgr_to_ros_image, draw_debug_overlay, ros_image_to_bgr
 from go2_perception.reid_extractor import ReIDConfig
@@ -98,6 +98,33 @@ def test_perception_pipeline_filtering_reid_and_overlay():
     overlay = draw_debug_overlay(frame, records, fps=32.5, latency_ms=12.4, locked_target_id=1)
     assert overlay.shape == frame.shape
     assert not np.array_equal(overlay, frame)
+
+
+def test_current_low_score_measurements_continue_verified_tracks_only():
+    from types import SimpleNamespace
+
+    box = (10.0, 10.0, 50.0, 90.0)
+    def detection(score, track_id=7, bbox=box):
+        return TrackedDetection(track_id, 0, 'person', score, bbox)
+    batches = iter([
+        [detection(0.9)], [detection(0.3)], [],
+        [detection(0.3, track_id=8)],
+        [detection(0.3, bbox=(100.0, 10.0, 140.0, 90.0))],
+        [detection(0.3)],
+    ])
+    backend = SimpleNamespace(backend_name='mock', detect_and_track=lambda frame: next(batches))
+    pipeline = PerceptionPipeline(
+        PerceptionConfig(conf_thresh=0.35, low_conf_thresh=0.15,
+                         reid=ReIDConfig(enabled=False)), backend=backend)
+    frame = np.zeros((100, 160, 3), dtype=np.uint8)
+    assert len(pipeline.process_frame(frame, 1.0)) == 1
+    continued = pipeline.process_frame(frame, 1.1)
+    assert len(continued) == 1 and continued[0].target_id == 7
+    assert continued[0].confidence == 0.3
+    assert pipeline.process_frame(frame, 1.2) == []  # Missing evidence stays missing.
+    assert pipeline.process_frame(frame, 1.3) == []  # No weak new identity.
+    assert pipeline.process_frame(frame, 1.4) == []  # No distant ID reuse.
+    assert pipeline.process_frame(frame, 1.8) == []  # No stale continuation.
 
 
 def test_worker_discards_results_that_expire_during_inference_and_recovers(monkeypatch):
