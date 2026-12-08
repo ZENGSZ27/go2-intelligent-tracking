@@ -11,6 +11,15 @@ def test_interval_statistics_expose_long_gap():
     assert statistics['gaps_over_100ms'] == 1
 
 
+def test_interval_statistics_include_missing_tail_of_observation_window():
+    import inspect
+    module = importlib.import_module('go2_tests.motion_metrics')
+    assert 'window_start' in inspect.signature(module.interval_statistics).parameters
+    statistics = module.interval_statistics([0.02, 0.04], window_start=0.0, window_end=1.0)
+    assert statistics['max_ms'] == 960.0
+    assert statistics['observed_hz'] == 2.0
+
+
 def test_motion_statistics_separate_expected_motion_from_intended_stop():
     module = importlib.import_module('go2_tests.motion_metrics')
     # time, vx, vy, wz, ground-truth motion expected
@@ -46,6 +55,10 @@ def test_collector_uses_ground_truth_motion_to_detect_zero_output():
         statistics = monitor.summarize_window()['command_motion']
         assert statistics['expected_motion_samples'] == 1
         assert statistics['zero_motion_ratio'] == 1.0
+        # An erroneous FSM transition must not exempt a still-moving target.
+        monitor._on_behavior(BehaviorState(state=BehaviorState.STATE_IDLE))
+        monitor._on_cmd_vel(Twist())
+        assert monitor.summarize_window()['command_motion']['expected_motion_samples'] == 2
     finally:
         monitor.destroy_node()
         rclpy.shutdown()

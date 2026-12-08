@@ -195,14 +195,23 @@ def test_ros2_yolo_bytetrack_node_gpu_pubsub():
         img_msg = bgr_to_ros_image(img, header=hdr, msg_cls=Image)
 
         deadline = time.monotonic() + 6.0
+        next_frame = time.monotonic()
         while time.monotonic() < deadline and (
             not any(len(m.targets) >= 2 for m in received_dets) or not received_dbg
         ):
-            img_pub.publish(img_msg)
-            executor.spin_once(timeout_sec=0.05)
+            # Match the physical camera's 20 FPS instead of publishing a 720p
+            # image on every ready callback (hundreds of FPS, starving the worker).
+            now = time.monotonic()
+            if now >= next_frame:
+                img_pub.publish(img_msg)
+                next_frame = now + 0.05
+            executor.spin_once(timeout_sec=0.005)
 
         non_empty = [m for m in received_dets if len(m.targets) >= 2]
-        assert len(non_empty) >= 1
+        assert len(non_empty) >= 1, (
+            f'buffer={node._frame_buffer.stats()} expired_results={node._expired_result_count} '
+            f'published={len(received_dets)} worker_alive={node._worker.is_alive()} '
+            f'infer_ms={node._perf.avg_inference_ms:.1f}')
         latest = non_empty[-1]
         assert latest.header.stamp.sec == 77
         assert all(t.class_name == 'person' for t in latest.targets)

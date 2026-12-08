@@ -178,6 +178,7 @@ class BenchmarkMonitorNode(Node):
         self.det_to_fusion_latencies_ms: List[float] = []
         self.e2e_control_latencies_ms: List[float] = []
         self.window_start_wall: Optional[float] = None
+        self.window_end_wall: Optional[float] = None
         self.window_start_sim: Optional[float] = None
 
     def sim_time_sec(self) -> float:
@@ -199,6 +200,7 @@ class BenchmarkMonitorNode(Node):
     def stop_window(self) -> None:
         with self._lock:
             self._recording = False
+            self.window_end_wall = time.monotonic()
 
     def _record_sample_locked(self) -> None:
         if not self._recording:
@@ -380,9 +382,10 @@ class BenchmarkMonitorNode(Node):
                     self._pending_target_wall = None
 
     def _motion_expected_locked(self) -> bool:
-        return (self.latest_behavior is not None
-                and self.latest_behavior.state == BehaviorState.STATE_TRACKING
-                and self._target_gt_speed > 0.08)
+        # The system under test cannot excuse its own unexpected IDLE state.
+        # These workloads have no operator stop; actual actor dwell is excluded
+        # by the ground-truth speed, not by the controller's chosen state.
+        return self._target_gt_speed > 0.08
 
     def _on_backend_cmd(self, msg: Twist) -> None:
         with self._lock:
@@ -425,6 +428,8 @@ class BenchmarkMonitorNode(Node):
             target_t = list(self.target_wall_times)
             command_events = list(self.command_events)
             backend_events = list(self.backend_events)
+            window_start = self.window_start_wall
+            window_end = self.window_end_wall if self.window_end_wall is not None else time.monotonic()
             lat_cam_det = list(self.cam_to_det_latencies_ms)
             lat_det_fus = list(self.det_to_fusion_latencies_ms)
             lat_e2e = list(self.e2e_control_latencies_ms)
@@ -487,10 +492,10 @@ class BenchmarkMonitorNode(Node):
             'perception_to_control_ms': _mean(lat_e2e),
             'perception_to_control_p95_ms': percentile(lat_e2e, 0.95),
             'perception_to_control_max_ms': max(lat_e2e) if lat_e2e else None,
-            'command_intervals': interval_statistics(cmd_t),
-            'behavior_intervals': interval_statistics(behavior_t),
-            'target_intervals': interval_statistics(target_t),
-            'backend_intervals': interval_statistics([event[0] for event in backend_events]),
+            'command_intervals': interval_statistics(cmd_t, window_start, window_end),
+            'behavior_intervals': interval_statistics(behavior_t, window_start, window_end),
+            'target_intervals': interval_statistics(target_t, window_start, window_end),
+            'backend_intervals': interval_statistics([event[0] for event in backend_events], window_start, window_end),
             'command_motion': command_motion_statistics(command_events),
             'backend_motion': command_motion_statistics(backend_events),
             'dashboard_latency_ms': _mean(dash_lat),

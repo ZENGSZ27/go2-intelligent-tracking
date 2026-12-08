@@ -12,14 +12,22 @@ def percentile(values, fraction):
     return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
 
 
-def interval_statistics(timestamps):
-    intervals = [(b - a) * 1000.0 for a, b in zip(timestamps, timestamps[1:]) if b >= a]
+def interval_statistics(timestamps, window_start=None, window_end=None):
+    observed = list(timestamps)
+    boundaries = list(observed)
+    if window_start is not None:
+        boundaries.insert(0, window_start)
+    if window_end is not None:
+        boundaries.append(window_end)
+    intervals = [(b - a) * 1000.0 for a, b in zip(boundaries, boundaries[1:]) if b >= a]
+    duration = window_end - window_start if window_start is not None and window_end is not None else 0.0
     return {
         'samples': len(timestamps),
         'p95_ms': round(percentile(intervals, 0.95), 3) if intervals else None,
         'p99_ms': round(percentile(intervals, 0.99), 3) if intervals else None,
         'max_ms': round(max(intervals), 3) if intervals else None,
         'gaps_over_100ms': sum(value > 100.0 for value in intervals),
+        'observed_hz': round(len(observed) / duration, 3) if duration > 0.0 else None,
     }
 
 
