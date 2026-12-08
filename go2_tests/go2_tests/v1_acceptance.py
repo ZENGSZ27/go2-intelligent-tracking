@@ -20,12 +20,12 @@ from go2_tests.metrics_collector import BenchmarkMonitorNode
 from go2_tests.report_writer import write_benchmark_reports
 
 
-def tracking_assertions(metrics, elapsed, trajectory):
+def tracking_assertions(metrics, elapsed, trajectory, duration_sec=15.0):
     """Keep the measured V1 gate separate from the historical V2 benchmark."""
     counts = metrics['counts']
     checks = {
-        'full_15s_simulation_window': elapsed >= 14.9,
-        'samples_ge_500': metrics['samples'] >= 500,
+        'full_simulation_window': elapsed >= duration_sec - 0.1,
+        'sufficient_samples': metrics['samples'] >= max(500, int(duration_sec * 30)),
         'camera_and_fused_targets_present': counts['camera'] > 0 and counts['target'] > 0,
         'headless_visual_fps_ge_8': metrics['visual_fps'] >= 8.0,
         'detector_throughput_ge_90pct': counts['detections'] / max(1, counts['camera']) >= 0.90,
@@ -45,6 +45,32 @@ def tracking_assertions(metrics, elapsed, trajectory):
         checks['target_lateral_motion_ge_0_30m'] = metrics['gt_target_lateral_span_m'] >= 0.30
         checks['yaw_alignment_ge_0_35_rad'] = metrics['yaw_span_rad'] >= 0.35
         checks['mean_bearing_error_lt_0_50_rad'] = metrics['avg_abs_bearing_rad'] < 0.50
+    return checks
+
+
+def stability_assertions(metrics):
+    """Whole-chain receipt/continuity limits; mandatory stops remain enabled."""
+    def bounded(group, field, limit):
+        value = metrics[group].get(field)
+        return value is not None and value <= limit
+
+    checks = {
+        'command_p95_interval_le_30ms': bounded('command_intervals', 'p95_ms', 30.0),
+        'command_max_gap_le_100ms': bounded('command_intervals', 'max_ms', 100.0),
+        'backend_p95_interval_le_30ms': bounded('backend_intervals', 'p95_ms', 30.0),
+        'backend_max_gap_le_100ms': bounded('backend_intervals', 'max_ms', 100.0),
+        'behavior_max_gap_le_200ms': bounded('behavior_intervals', 'max_ms', 200.0),
+        'target_max_gap_le_500ms': bounded('target_intervals', 'max_ms', 500.0),
+        'pipeline_p95_le_100ms': metrics['perception_to_control_p95_ms'] is not None
+                               and metrics['perception_to_control_p95_ms'] <= 100.0,
+        'valid_distance_coverage_ge_95pct': metrics['fused_distance_valid_ratio'] >= 0.95,
+    }
+    for group, linear_step, angular_step in [('command_motion', 0.06, 0.10),
+                                               ('backend_motion', 0.065, 0.13)]:
+        checks[f'{group}_observed'] = metrics[group]['expected_motion_samples'] > 0
+        checks[f'{group}_interruption_le_200ms'] = bounded(group, 'longest_motion_interruption_ms', 200.0)
+        checks[f'{group}_linear_step_bounded'] = bounded(group, 'max_linear_step_mps', linear_step)
+        checks[f'{group}_angular_step_bounded'] = bounded(group, 'max_angular_step_rps', angular_step)
     return checks
 
 
@@ -73,10 +99,10 @@ def owned_simulation(command, log_path):
             process.wait(timeout=5.0)
 
 
-def run_tracking(trajectory, log_dir):
+def run_tracking(trajectory, log_dir, duration_sec=15.0, stability=False, run_number=1):
     command = _sim_launch_cmd('tracking_open', 'static', planner_mode='v1_safety_zone',
                               enable_gesture=False, enable_dashboard=False)
-    with owned_simulation(command, log_dir / f'v1_{trajectory}.log') as process:
+    with owned_simulation(command, log_dir / f'v1_{trajectory}_{run_number}.log') as process:
         monitor = BenchmarkMonitorNode(use_sim_time=True)
         executor = SingleThreadedExecutor()
         executor.add_node(monitor)
@@ -87,14 +113,17 @@ def run_tracking(trajectory, log_dir):
             _send_trajectory(monitor, executor, trajectory, settle_wall=0.5)
             _lock_target_near_gt(monitor, executor)
             monitor.start_window(static_obstacles=_world_obstacles('tracking_open'))
-            elapsed = _spin_sim_time(monitor, executor, 15.0, max_wall=90.0)
+            elapsed = _spin_sim_time(monitor, executor, duration_sec,
+                                     max_wall=max(90.0, duration_sec * 5.0))
             monitor.stop_window()
             metrics = monitor.summarize_window()
             publishers = [info.node_name for info in monitor.get_publishers_info_by_topic('/cmd_vel')]
-            checks = tracking_assertions(metrics, elapsed, trajectory)
+            checks = tracking_assertions(metrics, elapsed, trajectory, duration_sec)
+            if stability:
+                checks.update(stability_assertions(metrics))
             checks['single_safety_cmd_vel_authority'] = publishers == ['safety_supervisor_node']
             checks['v1_planner_active'] = 'v1_safety_zone' in monitor.latest_nav_status
-            return dict(name=f'v1_{trajectory}_tracking', passed=all(checks.values()),
+            return dict(name=f'v1_{trajectory}_tracking_run_{run_number}', passed=all(checks.values()),
                         assertions=checks, metrics=metrics,
                         summary=f"tracked={metrics['tracked_ratio']:.1%} "
                                 f"error={metrics['avg_fused_distance_error_m']:.3f}m "
@@ -106,9 +135,14 @@ def run_tracking(trajectory, log_dir):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--scenario', choices=('all', 'straight', 'curve'), default='all')
+    parser.add_argument('--scenario', choices=('all', 'straight', 'curve', 'stop_and_go'), default='all')
     parser.add_argument('--output-dir', required=True)
+    parser.add_argument('--duration-sec', type=float, default=15.0)
+    parser.add_argument('--repetitions', type=int, default=1)
+    parser.add_argument('--stability', action='store_true')
     args = parser.parse_args(argv)
+    if args.duration_sec < 15.0 or args.repetitions < 1:
+        parser.error('duration-sec must be >=15 and repetitions must be >=1')
     if os.environ.get('ROS_LOCALHOST_ONLY') != '1' or os.environ.get('ROS_DOMAIN_ID', '0') == '0':
         parser.error('V1 simulation acceptance requires ROS_LOCALHOST_ONLY=1 and a nonzero ROS_DOMAIN_ID')
     output = Path(args.output_dir)
@@ -134,15 +168,19 @@ def main(argv=None):
     scenarios = []
     rclpy.init()
     try:
-        for trajectory in (('straight', 'curve') if args.scenario == 'all' else (args.scenario,)):
-            print(f'Running V1 {trajectory}...', flush=True)
+        workloads = [(trajectory, repeat) for repeat in range(1, args.repetitions + 1)
+                     for trajectory in (('straight', 'curve') if args.scenario == 'all' else (args.scenario,))]
+        for trajectory, repeat in workloads:
+            print(f'Running V1 {trajectory}, run {repeat}, {args.duration_sec:g}s...', flush=True)
             try:
-                result = run_tracking(trajectory, log_dir)
+                result = run_tracking(trajectory, log_dir, args.duration_sec, args.stability, repeat)
             except Exception as error:
                 result = dict(name=f'v1_{trajectory}_tracking', passed=False,
                               summary=str(error), assertions={'scenario_completed': False})
             scenarios.append(result)
             print(f"{'PASS' if result['passed'] else 'FAIL'}: {result['summary']}", flush=True)
+            if not result['passed']:
+                print(f"Failed criteria: {[name for name, passed in result['assertions'].items() if not passed]}", flush=True)
     finally:
         rclpy.try_shutdown()
         write_benchmark_reports(str(output), scenarios, {
@@ -152,6 +190,8 @@ def main(argv=None):
             'perception_backend': 'pytorch', 'sim_mode': 'quadruped',
             'git_commit': source_commit, 'source_dirty': source_dirty,
             'physical_hardware_tested': False,
+            'duration_sec': args.duration_sec, 'repetitions': args.repetitions,
+            'stability_gate': args.stability,
             'camera_note': 'Headless software-rendered camera; 8 FPS is this simulation gate, not the real-camera performance target.',
         })
     return 0 if scenarios and all(result['passed'] for result in scenarios) else 1

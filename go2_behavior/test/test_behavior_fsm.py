@@ -52,6 +52,19 @@ def _person(
     )
 
 
+def test_brief_estop_pulse_between_ticks_cannot_resume_tracking():
+    sup = BehaviorSupervisor(BehaviorConfig())
+    sup.on_detections([_person(7, now=1.0)], now=1.0)
+    sup.handle_set_target_lock(True, 7, '', 0.0, 0.0, now=1.0)
+    assert sup.tick(1.0).state == STATE_TRACKING
+    sup.on_safety_status(SafetyRecord(estop_active=True), now=1.01)
+    sup.on_safety_status(SafetyRecord(estop_active=False), now=1.02)
+    result = sup.tick(1.03)
+    assert result.state == STATE_IDLE
+    assert result.locked_target_id == -1
+    assert sup.tick(1.04).state == STATE_IDLE
+
+
 def test_v1_target_loss_stops_unlocks_and_requires_manual_restart():
     cfg = BehaviorConfig(auto_lock_on_start=True)
     cfg.enable_target_recovery = False

@@ -271,6 +271,10 @@ class BehaviorSupervisor:
         safety.timestamp = float(now) if safety.timestamp <= 0.0 else float(safety.timestamp)
         safety.received = True
         self._safety = safety
+        # Do not lose a short engage/release pulse between periodic FSM ticks.
+        # Latch its state/lock consequences at receipt, before any release arrives.
+        if safety.estop_active:
+            self._act_estop(float(now))
 
     def on_detections(self, targets: List[TargetRecord], now: float) -> None:
         """Store latest detection array and check explicit STATUS_LOST for locked ID."""
