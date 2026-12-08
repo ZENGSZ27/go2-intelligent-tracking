@@ -421,6 +421,7 @@ class BenchmarkMonitorNode(Node):
         clearances = [s.clearance_m for s in samples if math.isfinite(s.clearance_m)]
         collisions = sum(1 for c in clearances if c < 0.0)
         odom_pts = [s.odom_xyyaw for s in samples if s.odom_xyyaw is not None]
+        gt_target_y = [s.target_gt_xy[1] for s in samples if s.target_gt_xy is not None]
         disp_m = 0.0
         max_abs_y = 0.0
         yaw_span = 0.0
@@ -446,11 +447,14 @@ class BenchmarkMonitorNode(Node):
             'perception_to_control_ms': _mean(lat_e2e),
             'dashboard_latency_ms': _mean(dash_lat),
             'avg_fused_distance_error_m': _mean(valid_dist_errs),
+            'valid_fused_distance_samples': len(valid_dist_errs),
+            'fused_distance_valid_ratio': round(len(valid_dist_errs) / len(samples), 3) if samples else 0.0,
             'max_fused_distance_error_m': round(max(valid_dist_errs), 3) if valid_dist_errs else 0.0,
             'avg_gt_surface_distance_error_m': _mean(gt_surface_errs),
             'avg_abs_bearing_rad': _mean(abs_bearings),
             'robot_displacement_m': round(disp_m, 3),
             'max_abs_y_m': round(max_abs_y, 3),
+            'gt_target_lateral_span_m': round(max(gt_target_y) - min(gt_target_y), 3) if gt_target_y else 0.0,
             'yaw_span_rad': round(yaw_span, 3),
             'tracked_ratio': tracked_ratio,
             'behavior_states_visited': beh_hist,

@@ -23,7 +23,7 @@ from go2_tests.report_writer import write_benchmark_reports
 def tracking_assertions(metrics, elapsed, trajectory):
     """Keep the measured V1 gate separate from the historical V2 benchmark."""
     counts = metrics['counts']
-    return {
+    checks = {
         'full_15s_simulation_window': elapsed >= 14.9,
         'samples_ge_500': metrics['samples'] >= 500,
         'camera_and_fused_targets_present': counts['camera'] > 0 and counts['target'] > 0,
@@ -32,6 +32,8 @@ def tracking_assertions(metrics, elapsed, trajectory):
         'control_hz_ge_35': metrics['control_hz'] >= 35.0,
         'mean_pipeline_latency_lt_100ms': 0.0 < metrics['perception_to_control_ms'] < 100.0,
         'distance_error_within_limit': metrics['avg_fused_distance_error_m'] < (0.35 if trajectory == 'straight' else 0.40),
+        'fused_distance_coverage_ge_80pct': metrics['valid_fused_distance_samples'] > 0
+                                          and metrics['fused_distance_valid_ratio'] >= 0.80,
         'robot_displacement_ge_1_5m': metrics['robot_displacement_m'] >= 1.5,
         'tracked_ratio_within_limit': metrics['tracked_ratio'] >= (0.85 if trajectory == 'straight' else 0.90),
         'zero_collision_samples': metrics['collision_samples'] == 0,
@@ -39,6 +41,11 @@ def tracking_assertions(metrics, elapsed, trajectory):
         'no_prediction_or_search': not set(metrics['behavior_states_visited']) & {
             BehaviorState.STATE_OCCLUDED_PREDICT, BehaviorState.STATE_SEARCHING},
     }
+    if trajectory == 'curve':
+        checks['target_lateral_motion_ge_0_30m'] = metrics['gt_target_lateral_span_m'] >= 0.30
+        checks['yaw_alignment_ge_0_35_rad'] = metrics['yaw_span_rad'] >= 0.35
+        checks['mean_bearing_error_lt_0_50_rad'] = metrics['avg_abs_bearing_rad'] < 0.50
+    return checks
 
 
 @contextmanager
