@@ -1,0 +1,36 @@
+# Deterministic scripted dynamic obstacles for tracking_dynamic.world.
+# Trajectory law: p(t) = center + amplitude * sin(2 * pi * t / period + phase)
+
+rate_hz: 20.0
+service_name: /gazebo/set_entity_state
+gt_topic: /sim/obstacles_gt
+
+obstacles:
+  - name: dyn_obs_lateral
+    shape: cylinder
+    radius: 0.25
+    height: 1.0
+    z: 0.5
+    center: [4.2, 0.0]
+    amplitude: [0.0, 2.2]
+    period: 24.0
+    phase: 0.0
+
+  - name: dyn_obs_longitudinal
+    shape: box
+    size: [0.50, 0.50, 1.0]
+    z: 0.5
+    center: [5.0, -2.0]
+    amplitude: [1.6, 0.0]
+    period: 22.0
+    phase: 0.0
+
+  - name: dyn_obs_crossing
+    shape: cylinder
+    radius: 0.24
+    height: 1.0
+    z: 0.5
+    center: [3.2, 1.2]
+    amplitude: [1.5, -1.8]
+    period: 28.0
+    phase: -1.57079632679

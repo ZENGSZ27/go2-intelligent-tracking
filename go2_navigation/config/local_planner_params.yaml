@@ -1,0 +1,94 @@
+local_planner_node:
+  ros__parameters:
+    tracking_cmd_topic: "/tracking/cmd_vel"
+    planning_cmd_topic: "/planning/cmd_vel"
+    nav2_cmd_topic: "/nav2/cmd_vel"
+    scan_topic: "/scan"
+    odom_topic: "/odom"
+    target_topic: "/perception/target"
+    behavior_topic: "/behavior/state"
+    obstacle_points_topic: "/fusion/obstacle_points"
+    obstacle_clusters_topic: "/fusion/obstacle_clusters"
+    local_plan_topic: "/navigation/local_plan"
+    status_topic: "/navigation/status"
+    base_frame: "base_footprint"
+
+    # Tier selector: v1_safety_zone | v2_dwa | v3_mppi_nav2
+    planner_mode: "v2_dwa"
+    control_rate_hz: 20.0
+    cmd_timeout_sec: 0.50
+    scan_timeout_sec: 0.60
+    cloud_timeout_sec: 0.60
+    clusters_timeout_sec: 0.60
+    nav2_timeout_sec: 0.50
+    require_behavior_active: false
+
+    # Go2 EDU kinematic envelope (matches ARCHITECTURE_SPEC.md)
+    vx_min: -0.25
+    vx_max: 0.42
+    vy_max: 0.20
+    wz_max: 0.75
+    max_accel_vx: 1.10
+    max_accel_vy: 0.80
+    max_accel_wz: 1.80
+
+    # V1 safety-zone thresholds & omni guard
+    scan_noise_floor_m: 0.14
+    stop_distance_m: 0.50
+    slowdown_distance_m: 1.10
+    omni_stop_distance_m: 0.30
+    min_slowdown_scale: 0.25
+
+    # V2 omnidirectional DWA parameters
+    sim_time_sec: 1.80
+    sim_dt_sec: 0.20
+    window_dt_sec: 0.35
+    vx_samples: 7
+    vy_samples: 5
+    wz_samples: 9
+    max_obstacle_range_m: 3.80
+    obstacle_grid_res_m: 0.06
+    robot_front_circle_x: 0.16
+    robot_rear_circle_x: -0.16
+    robot_circle_radius: 0.30
+    dynamic_safety_margin_m: 0.23
+    soft_clearance_m: 0.34
+    clearance_cap_m: 0.85
+    target_personal_space_m: 0.42
+
+    w_cmd_vel: 1.4
+    w_goal_progress: 5.0
+    w_clearance: 2.5
+    w_soft_clearance: 3.0
+    w_heading: 0.75
+    w_smooth: 0.35
+    w_stagnation: 2.0
+    w_hysteresis: 2.2
+
+dynamic_obstacle_costmap_bridge:
+  ros__parameters:
+    clusters_topic: "/fusion/obstacle_clusters"
+    odom_topic: "/odom"
+    output_topic: "/navigation/predicted_obstacle_cloud"
+    base_frame: "base_footprint"
+    publish_rate_hz: 15.0
+    stale_timeout_sec: 0.45
+    max_proj_dist_m: 1.25
+    robot_exclusion_radius_m: 0.0
+    robot_half_length_m: 0.37
+    robot_half_width_m: 0.21
+
+nav2_goal_bridge:
+  ros__parameters:
+    target_topic: "/perception/target"
+    behavior_topic: "/behavior/state"
+    odom_topic: "/odom"
+    goal_pose_topic: "/navigation/goal_pose"
+    action_name: "navigate_to_pose"
+    odom_frame: "odom"
+    standoff_distance_m: 1.20
+    min_goal_shift_m: 0.25
+    min_yaw_diff_rad: 0.20
+    update_rate_hz: 2.0
+    target_timeout_sec: 0.60
+    use_action_client: true

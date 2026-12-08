@@ -1,0 +1,10 @@
+# Lock onto a target by track ID, class preference, or normalized image point, or unlock.
+bool lock
+int32 target_id
+string target_class
+float32 norm_x
+float32 norm_y
+---
+bool success
+int32 locked_target_id
+string message

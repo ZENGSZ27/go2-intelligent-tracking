@@ -1,0 +1,55 @@
+sim_motion_adapter:
+  ros__parameters:
+    use_sim_time: true
+    input_topic: "/go2/cmd_vel_backend"
+    fallback_cmd_topic: "/cmd_vel"
+    accept_cmd_vel_fallback: true
+    backend_priority_window_sec: 0.50
+    odom_topic: "/odom"
+    safety_status_topic: "/safety/status"
+    diagnostics_topic: "/sim/motion_diagnostics"
+
+    control_rate_hz: 50.0
+    diagnostics_rate_hz: 10.0
+    cmd_timeout_sec: 0.25
+    require_safety_status: false
+    safety_timeout_sec: 0.50
+    deadband_eps: 0.005
+
+    # Elliptic CHAMP velocity envelope bounds (ARCHITECTURE_SPEC Section 6)
+    vx_min: -0.25
+    vx_max: 0.42
+    vy_max: 0.20
+    wz_max: 0.75
+    rot_coupling_weight: 0.35
+
+    # Turn-arc ratio kept gentle here (upstream velocity_smoother already blends turns)
+    turn_arc_min_linear_ratio: 0.90
+    turn_arc_gain: 0.8
+    turn_arc_floor_vx: 0.05
+    # Compensate Gazebo quadruped stance slip and open-loop CHAMP yaw drift
+    quadruped_linear_gain: 1.08
+    quadruped_linear_cap: 0.48
+    quadruped_angular_gain: 1.30
+    quadruped_angular_cap: 0.58
+    quadruped_angular_kp: 0.40
+    quadruped_angular_ki: 0.65
+    quadruped_angular_trim_cap: 0.28
+    quadruped_feedback_lpf_tau_sec: 0.35
+
+    max_accel_vx: 1.10
+    max_decel_vx: 1.60
+    max_jerk_vx: 6.00
+
+    max_accel_vy: 0.80
+    max_decel_vy: 1.20
+    max_jerk_vy: 4.50
+
+    max_accel_wz: 1.80
+    max_decel_wz: 2.40
+    max_jerk_wz: 10.00
+
+    accel_gain: 9.0
+    feedforward_gain: 0.75
+    velocity_snap_eps: 0.003
+    accel_snap_eps: 0.05

@@ -1,0 +1,99 @@
+lidar_scan_node:
+  ros__parameters:
+    cloud_topic: "/lidar/points"
+    scan_topic: "/scan"
+    obstacle_points_topic: "/fusion/obstacle_points"
+    obstacle_clusters_topic: "/fusion/obstacle_clusters"
+    dynamic_markers_topic: "/fusion/dynamic_markers"
+    target_frame: "base_footprint"
+    tracking_frame: "odom"
+    use_tracking_frame_tf: true
+    tf_timeout_sec: 0.05
+    scan_time_sec: 0.10
+
+    # Self-body box filter in base_footprint (rejects chassis & leg hits)
+    body_box_half_x: 0.42
+    body_box_half_y: 0.26
+    z_min: 0.06
+    z_max: 1.10
+
+    # 2D LaserScan projection
+    num_rays: 360
+    range_min: 0.15
+    range_max: 15.0
+
+    # 2D spatial outlier rejection & 3D obstacle downsampling
+    outlier_filter_enabled: true
+    outlier_radius_m: 0.18
+    outlier_min_neighbors: 1
+    obstacle_voxel_size_m: 0.05
+
+    # DBSCAN / Euclidean obstacle clustering & dynamic tracking
+    cluster_voxel_size_m: 0.06
+    cluster_tolerance_m: 0.24
+    dbscan_min_neighbors: 1
+    min_cluster_points: 2
+    max_cluster_points: 300
+    max_cluster_extent_m: 1.10
+    track_assoc_dist_m: 0.60
+    track_timeout_sec: 0.45
+    velocity_ema_alpha: 0.50
+    min_track_hits: 3
+    min_moving_speed_mps: 0.15
+    max_obstacle_speed_mps: 1.15
+    marker_lifetime_sec: 0.30
+
+camera_lidar_fusion_node:
+  ros__parameters:
+    detections_topic: "/perception/detections"
+    camera_info_topic: "/camera/camera_info"
+    cloud_topic: "/lidar/points"
+    odom_topic: "/odom"
+    behavior_topic: "/behavior/state"
+    target_topic: "/perception/target"
+    fused_detections_topic: "/fusion/fused_detections"
+    markers_topic: "/fusion/projected_markers"
+
+    base_frame: "base_footprint"
+    default_camera_frame: "camera_optical_frame"
+    default_lidar_frame: "utlidar_lidar"
+    preferred_class: "person"
+
+    max_sync_dt_sec: 0.15
+    cloud_buffer_size: 20
+    tf_timeout_sec: 0.02
+    filter_in_odom_frame: true
+    odom_timeout_sec: 0.50
+    publish_markers: true
+    marker_lifetime_sec: 0.25
+
+    # Frustum projection & inner bbox ROI association
+    min_cam_depth_m: 0.25
+    max_cam_depth_m: 15.0
+    min_target_z_m: 0.08
+    max_target_z_m: 2.20
+    roi_width_ratio: 0.60
+    roi_height_ratio: 0.70
+    roi_vertical_bias: -0.04
+    min_roi_px: 8.0
+    min_roi_points: 2
+    depth_cluster_gap_m: 0.45
+    min_cluster_points: 2
+    mad_scale_thresh: 2.5
+    min_mad_m: 0.08
+    prior_depth_gate_m: 0.55
+    sibling_mask_margin_px: 4.0
+    kalman_prior_max_age_sec: 4.50
+
+    # 2D constant-velocity Kalman filter + miss-bridging limits
+    kalman_process_noise_acc: 1.5
+    kalman_meas_noise_pos: 0.08
+    kalman_init_pos_var: 0.25
+    kalman_init_vel_var: 1.00
+    kalman_max_speed_mps: 4.0
+    kalman_bridge_max_sec: 0.40
+    kalman_bridge_max_pos_var: 0.30
+    kalman_mahalanobis_gate_sq: 9.0
+    kalman_reanchor_reject_count: 15
+    kalman_reanchor_min_age_sec: 1.80
+    kalman_track_expire_sec: 8.0

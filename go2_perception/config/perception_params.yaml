@@ -1,0 +1,67 @@
+yolo_bytetrack_node:
+  ros__parameters:
+    use_sim_time: false
+
+    # Topics
+    image_topic: "/camera/image_raw"
+    camera_info_topic: "/camera/camera_info"
+    behavior_state_topic: "/behavior/state"
+    detections_topic: "/perception/detections"
+    debug_image_topic: "/perception/debug_image"
+
+    # Detector & Runtime Backend
+    # backend: "pytorch" (ultralytics .pt), "onnx" (onnxruntime .onnx), or "mock"
+    backend: "pytorch"
+    model_path: "~/go2_tracking_assets/yolov8n.pt"
+    device: "cuda:0"
+    imgsz: 640
+    use_half: false
+    warmup_on_start: true
+    allow_mock_fallback: false
+
+    # Filtering & ByteTrack
+    target_classes: ["person"]
+    conf_thresh: 0.35
+    low_conf_thresh: 0.15
+    iou_thresh: 0.45
+    tracker_config: "config/bytetrack_go2.yaml"
+    use_ultralytics_tracker: true
+    track_high_thresh: 0.45
+    track_low_thresh: 0.15
+    new_track_thresh: 0.50
+    track_buffer: 75
+    match_thresh: 0.88
+
+    # Camera geometry fallback (overridden automatically once /camera/camera_info arrives)
+    default_width: 1280
+    default_height: 720
+    default_hfov_rad: 1.7453
+
+    # Stale frame protection (queue never backs up)
+    max_frame_age_sec: 0.35
+
+    # Lightweight Appearance ReID (Stage 5)
+    reid_enabled: true
+    reid_resize_width: 48
+    reid_resize_height: 96
+    reid_num_stripes: 3
+    reid_hsv_weight: 0.72
+    reid_spatial_weight: 0.20
+    reid_aspect_weight: 0.08
+    reid_inner_margin_ratio: 0.14
+    reid_ema_alpha: 0.15
+    reid_ema_gate_thresh: 0.78
+    reid_reacquire_thresh: 0.72
+    reid_identity_verify_thresh: 0.66
+    reid_hijack_evict_frames: 2
+    reid_swap_guard_margin: 0.12
+    reid_gallery_ttl_sec: 15.0
+    reid_remap_ids: true
+    reid_enable_swap_guard: true
+    reid_overlap_freeze_iou: 0.25
+
+    # Debug visualization & diagnostics
+    publish_debug_image: true
+    debug_image_max_hz: 15.0
+    debug_image_only_when_subscribed: true
+    log_stats_interval_sec: 5.0

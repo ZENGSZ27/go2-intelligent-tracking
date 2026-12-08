@@ -1,0 +1,90 @@
+# Physical Go2 EDU Driver Configuration (ARCHITECTURE_SPEC.md Sections 4, 5, 6)
+
+go2_sport_driver_node:
+  ros__parameters:
+    use_sim_time: false
+    # STRICT SAFE DEFAULT: must be explicitly overridden to true to transmit motion commands
+    allow_hardware_tx: false
+    dry_run: false
+    backend: "auto"             # auto | sdk2 | ros2 | dry_run
+    net_iface: "eth0"
+    domain_id: 0
+    disable_onboard_obstacle_avoidance: false
+
+    cmd_vel_topic: "/cmd_vel"
+    safety_status_topic: "/safety/status"
+    sport_status_topic: "/driver/sport_status"
+    sport_request_topic: "/api/sport/request"
+
+    control_rate_hz: 20.0
+    status_rate_hz: 5.0
+    cmd_timeout_sec: 0.25       # Send StopMove (1003) if /cmd_vel stalls > 0.25 s
+    deadband: 0.01
+    estop_damp: false
+    balance_stand_on_unlock: false
+
+    # Physical Go2 EDU safe velocity envelope (ARCHITECTURE_SPEC Section 6)
+    vx_min: -0.20
+    vx_max: 0.30
+    vy_max: 0.15
+    wz_max: 0.50
+
+go2_sensor_driver_node:
+  ros__parameters:
+    use_sim_time: false
+    raw_cloud_topic: "/utlidar/cloud"
+    raw_lowstate_topic: "/lowstate"
+    raw_sportmode_topic: "/lf/sportmodestate"
+    raw_sportmode_fallback_topic: "/sportmodestate"
+
+    lidar_points_topic: "/lidar/points"
+    upright_cloud_topic: "/utlidar/cloud_synced"
+    imu_topic: "/imu/data"
+    odom_topic: "/odom"
+    joint_states_topic: "/joint_states"
+
+    odom_frame: "odom"
+    footprint_frame: "base_footprint"
+    base_frame: "base"
+    lidar_frame: "utlidar_lidar"
+    imu_frame: "imu_link"
+
+    # Inverted chin-mount L1 rectification: Rx(pi) -> (x, -y, -z) into URDF utlidar_lidar frame
+    apply_rx_pi_inversion: true
+    use_calibrated_mount_rpy: false
+    # Optional per-unit calibrated RPY (raw L1 -> base) when use_calibrated_mount_rpy=true
+    lidar_mount_rpy: [-2.925655815, -0.116106845, -0.986111027]
+    lidar_offset_xyz: [0.28945, 0.0, -0.046825]
+    urdf_utlidar_rpy: [0.0, 0.263393, 3.141592653589793]
+
+    range_min: 0.15
+    range_max: 15.0
+    min_intensity: 0.0
+    publish_upright_cloud: false
+    cloud_voxel_size: 0.05
+
+    odom_publish_rate_hz: 50.0
+    joint_publish_rate_hz: 30.0
+    default_body_height_m: 0.30
+    publish_tf: true
+    publish_fallback_static_tf: false
+
+go2_camera_driver_node:
+  ros__parameters:
+    use_sim_time: false
+    net_iface: "eth0"
+    domain_id: 0
+    multicast_address: "230.1.1.1"
+    multicast_port: 1720
+    width: 1280
+    height: 720
+    target_fps: 20.0
+    camera_frame: "camera_optical_frame"
+    image_topic: "/camera/image_raw"
+    camera_info_topic: "/camera/camera_info"
+    intrinsics_file: ""
+    capture_mode: "auto"        # auto | gstreamer | videoclient | mock
+    gstreamer_fail_threshold: 10
+    reconnect_interval_sec: 1.0
+    videoclient_timeout_sec: 1.0
+    dry_run: false

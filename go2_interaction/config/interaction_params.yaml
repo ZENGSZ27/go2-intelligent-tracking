@@ -1,0 +1,30 @@
+gesture_node:
+  ros__parameters:
+    # 'auto' uses MediaPipe when available and falls back to mock landmark topic otherwise.
+    detector_backend: "auto"
+
+    # Anti-flicker hold decider timings:
+    # Use 0.8-1.2s for responsive tracking interaction, or 5.0s for strict safety hold.
+    hold_sec: 1.0
+    cooldown_sec: 1.5
+    flicker_grace_sec: 0.25
+
+    # Thumb-up upward orientation & pointing ray geometry
+    thumb_up_min_dy_ratio: 0.40
+    thumb_up_aspect_ratio: 0.85
+    allow_thumb_in_pointing: false
+    point_ray_gain: 1.5
+
+    # MediaPipe Hands inference settings
+    max_num_hands: 1
+    min_detection_confidence: 0.55
+    min_tracking_confidence: 0.50
+    use_roi_mask: false
+    roi_radius_ratio: 0.45
+
+    # Topic & service dispatch behavior
+    publish_untriggered: true
+    publish_debug_image: false
+    # Set true only if go2_behavior does not already subscribe to /perception/gesture,
+    # or when using gesture_node directly via ROS 2 services.
+    auto_dispatch_services: false

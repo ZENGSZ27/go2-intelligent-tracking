@@ -1,0 +1,27 @@
+# Physical Hardware Safe Control Envelope Overrides (per ARCHITECTURE_SPEC.md Section 6)
+
+tracking_controller_node:
+  ros__parameters:
+    vx_min: -0.20
+    vx_max: 0.30
+    vy_max: 0.15
+    wz_max: 0.50
+
+velocity_smoother_node:
+  ros__parameters:
+    vx_min: -0.20
+    vx_max: 0.30
+    vy_max: 0.15
+    wz_max: 0.50
+
+    max_accel_vx: 0.80
+    max_decel_vx: 1.20
+    max_jerk_vx: 4.50
+
+    max_accel_vy: 0.60
+    max_decel_vy: 0.90
+    max_jerk_vy: 3.50
+
+    max_accel_wz: 1.40
+    max_decel_wz: 1.80
+    max_jerk_wz: 8.00

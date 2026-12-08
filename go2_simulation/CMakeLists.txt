@@ -1,0 +1,83 @@
+cmake_minimum_required(VERSION 3.8)
+project(go2_simulation)
+
+if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+
+find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(go2_interfaces REQUIRED)
+
+include_directories(include)
+
+add_executable(sim_motion_adapter
+  src/sim_motion_adapter_node.cpp
+)
+target_include_directories(sim_motion_adapter PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+ament_target_dependencies(sim_motion_adapter
+  rclcpp
+  geometry_msgs
+  nav_msgs
+  std_msgs
+  go2_interfaces
+)
+
+install(TARGETS
+  sim_motion_adapter
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+ament_python_install_package(${PROJECT_NAME})
+
+install(PROGRAMS
+  scripts/sim_state_adapter.py
+  scripts/target_actor_controller.py
+  scripts/dynamic_obstacle_manager.py
+  scripts/mujoco_adapter_node.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+# Install extension-less symlinks/wrappers? No, install clean aliases too if invoked without .py
+install(PROGRAMS
+  scripts/sim_state_adapter.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME sim_state_adapter
+)
+install(PROGRAMS
+  scripts/target_actor_controller.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME target_actor_controller
+)
+install(PROGRAMS
+  scripts/dynamic_obstacle_manager.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME dynamic_obstacle_manager
+)
+install(PROGRAMS
+  scripts/mujoco_adapter_node.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME mujoco_adapter_node
+)
+
+install(DIRECTORY
+  config
+  launch
+  worlds
+  include
+  DESTINATION share/${PROJECT_NAME}
+)
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_simulation_math test/test_simulation_math.py)
+endif()
+
+ament_package()

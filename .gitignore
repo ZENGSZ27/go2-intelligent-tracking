@@ -1,0 +1,43 @@
+# ROS 2 and simulator output
+build/
+install/
+log/
+logs/
+*.bag
+*.db3
+*.mcap
+
+# Python environments and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Frontend dependencies and intermediate output
+node_modules/
+go2_dashboard/frontend/dist/
+
+# Downloaded models (scripts/setup_env.sh prepares these separately)
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*~

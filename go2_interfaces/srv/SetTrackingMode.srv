@@ -1,0 +1,7 @@
+# Switch tracking behavior mode (e.g. start, pause, resume, stop, reset).
+string command
+---
+bool success
+# Matches go2_interfaces/BehaviorState.STATE_* constants (0..6).
+uint8 current_state
+string message

@@ -1,0 +1,48 @@
+# Independent 50 Hz Safety Supervisor Configuration (ARCHITECTURE_SPEC.md Section 5 & 6)
+
+safety_supervisor_node:
+  ros__parameters:
+    input_cmd_topic: "/control/cmd_vel"
+    scan_topic: "/scan"
+    odom_topic: "/odom"
+    target_topic: "/perception/target"
+    output_cmd_topic: "/cmd_vel"
+    status_topic: "/safety/status"
+    estop_service: "/safety/estop"
+
+    control_rate_hz: 50.0
+    status_rate_hz: 20.0
+
+    # Watchdogs (STEADY_TIME monotonic clock)
+    cmd_timeout_sec: 0.20
+    require_scan: true
+    sensor_timeout_sec: 0.50
+    target_timeout_sec: 0.60
+    scan_noise_floor_m: 0.14
+
+    # Directional safety cones & hysteresis thresholds (m)
+    front_cone_half_deg: 25.0
+    rear_cone_half_deg: 25.0
+    side_cone_half_deg: 25.0
+
+    stop_distance_m: 0.46
+    stop_release_distance_m: 0.56
+    slowdown_distance_m: 0.90
+    slowdown_release_distance_m: 1.02
+    omni_stop_distance_m: 0.28
+    omni_stop_release_distance_m: 0.34
+    side_stop_distance_m: 0.36
+    side_stop_release_distance_m: 0.46
+    min_slowdown_scale: 0.30
+    fusion_fallback_speed_scale: 0.50
+    max_reported_distance_m: 30.0
+    deadband_eps: 0.005
+
+    # Hard kinematic envelope & slew-rate fallback clamps
+    vx_min: -0.25
+    vx_max: 0.42
+    vy_max: 0.20
+    wz_max: 0.75
+    max_accel_vx: 1.50
+    max_accel_vy: 1.20
+    max_accel_wz: 2.50

@@ -1,0 +1,69 @@
+# Master System Configuration for go2_intelligent_tracking (ARCHITECTURE_SPEC.md)
+# Serves as canonical cross-package contract and real-robot / simulation override profile.
+
+/**:
+  ros__parameters:
+    # Canonical Coordinate Frames (Section 4)
+    frames:
+      map: "map"
+      odom: "odom"
+      base_footprint: "base_footprint"
+      base: "base"
+      lidar: "utlidar_lidar"
+      camera: "camera_link"
+      camera_optical: "camera_optical_frame"
+      imu: "imu_link"
+
+    # Canonical ROS 2 Topics & Services (Section 2)
+    topics:
+      camera_image: "/camera/image_raw"
+      camera_info: "/camera/camera_info"
+      lidar_points: "/lidar/points"
+      scan: "/scan"
+      imu: "/imu/data"
+      odom: "/odom"
+      detections: "/perception/detections"
+      target: "/perception/target"
+      gesture: "/perception/gesture"
+      tracking_cmd: "/tracking/cmd_vel"
+      planning_cmd: "/planning/cmd_vel"
+      control_cmd: "/control/cmd_vel"
+      authorized_cmd: "/cmd_vel"
+      behavior_state: "/behavior/state"
+      safety_status: "/safety/status"
+      dashboard_metrics: "/dashboard/metrics"
+      sim_backend_cmd: "/go2/cmd_vel_backend"
+    services:
+      set_target_lock: "/behavior/set_target_lock"
+      set_tracking_mode: "/behavior/set_tracking_mode"
+      safety_estop: "/safety/estop"
+
+# Physical hardware safe defaults (used by tracking_real.launch.py when overriding sim params)
+local_planner_node:
+  ros__parameters:
+    vx_min: -0.20
+    vx_max: 0.30
+    vy_max: 0.15
+    wz_max: 0.50
+    max_accel_vx: 0.80
+    max_accel_vy: 0.60
+    max_accel_wz: 1.40
+
+safety_supervisor_node:
+  ros__parameters:
+    require_scan: true
+    cmd_timeout_sec: 0.20
+    sensor_timeout_sec: 0.50
+    vx_min: -0.20
+    vx_max: 0.30
+    vy_max: 0.15
+    wz_max: 0.50
+
+go2_sport_driver_node:
+  ros__parameters:
+    allow_hardware_tx: false
+    cmd_timeout_sec: 0.25
+    vx_min: -0.20
+    vx_max: 0.30
+    vy_max: 0.15
+    wz_max: 0.50

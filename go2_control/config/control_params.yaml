@@ -1,0 +1,110 @@
+# Go2 EDU Intelligent Tracking Control Parameters (Simulation & Stage 1/3 Baseline)
+# For physical hardware safe defaults, override velocity/accel bounds via
+# control_params_real.yaml or launch overrides (vx:[-0.20, 0.30], vy:0.15, wz:0.50).
+
+tracking_controller_node:
+  ros__parameters:
+    target_topic: "/perception/target"
+    predicted_target_topic: "/behavior/predicted_target"
+    behavior_state_topic: "/behavior/state"
+    odom_topic: "/odom"
+    output_topic: "/tracking/cmd_vel"
+
+    control_rate_hz: 30.0
+
+    # Stage 3 distance loop (PID + radial velocity feedforward)
+    d_ref: 1.20
+    distance_deadzone_m: 0.12
+    kp_dist: 0.85
+    ki_dist: 0.12
+    kd_dist: 0.18
+    integral_max_dist: 0.25
+    deriv_tau_dist: 0.10
+    kff_vx: 0.70
+    max_ff_vx: 0.35
+    ff_deadband_mps: 0.03
+    min_distance_m: 0.20
+    max_distance_m: 25.0
+
+    # Stage 3 bearing loop (PD + lateral strafe coupling + yaw feedforward)
+    bearing_deadzone_rad: 0.03
+    kp_yaw: 1.35
+    kd_yaw: 0.12
+    deriv_tau_yaw: 0.08
+    kff_yaw: 0.50
+    max_ff_yaw: 0.40
+    min_ff_distance_m: 0.45
+
+    enable_strafe_coupling: true
+    k_strafe_bearing: 0.18
+    k_strafe_vel: 0.30
+    strafe_min_bearing_rad: 0.15
+
+    # Adaptive speed scaling on bearing error & uncertain distance fallback
+    bearing_slow_start_rad: 0.25
+    bearing_stop_linear_rad: 0.95
+    bearing_min_linear_scale: 0.15
+    uncertain_distance_stop_linear: true
+    uncertain_distance_max_vx: 0.0
+    uncertain_distance_yaw_scale: 0.80
+
+    # Occlusion prediction decay & bounded search
+    occlusion_decay_rate: 0.50
+    occlusion_min_scale: 0.0
+    max_occlusion_predict_sec: 1.50
+    occlusion_max_vx: 0.25
+    search_angular_vel: 0.45
+
+    target_timeout_sec: 0.50
+    behavior_timeout_sec: 0.60
+    require_behavior_state: true
+
+    vx_min: -0.25
+    vx_max: 0.42
+    vy_max: 0.20
+    wz_max: 0.75
+
+velocity_smoother_node:
+  ros__parameters:
+    planning_cmd_topic: "/planning/cmd_vel"
+    tracking_cmd_topic: "/tracking/cmd_vel"
+    behavior_state_topic: "/behavior/state"
+    output_topic: "/control/cmd_vel"
+
+    # Keep false in full stack; set true only for Stage 3 standalone bypass testing
+    allow_direct_tracking_bypass: false
+    require_behavior_state: true
+    control_rate_hz: 50.0
+    cmd_timeout_sec: 0.20
+    behavior_timeout_sec: 0.60
+    deadband_eps: 0.005
+
+    # Elliptic Go2 EDU velocity envelope (Stage 1 & spec baseline)
+    vx_min: -0.25
+    vx_max: 0.42
+    vy_max: 0.20
+    wz_max: 0.75
+    rot_coupling_weight: 0.35
+
+    # Turn-arc linear blending
+    turn_arc_min_linear_ratio: 0.35
+    turn_arc_gain: 1.2
+    turn_arc_floor_vx: 0.05
+
+    # Jerk-limited S-curve acceleration & feedforward parameters
+    max_accel_vx: 1.10
+    max_decel_vx: 1.60
+    max_jerk_vx: 6.00
+
+    max_accel_vy: 0.80
+    max_decel_vy: 1.20
+    max_jerk_vy: 4.50
+
+    max_accel_wz: 1.80
+    max_decel_wz: 2.40
+    max_jerk_wz: 10.00
+
+    accel_gain: 9.0
+    feedforward_gain: 0.75
+    velocity_snap_eps: 0.003
+    accel_snap_eps: 0.05

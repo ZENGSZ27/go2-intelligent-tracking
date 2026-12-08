@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<root main_tree_to_execute="Go2IntelligentTrackingBehavior">
+  <BehaviorTree ID="Go2IntelligentTrackingBehavior">
+    <Fallback name="RootPrioritySelector">
+      <!-- Priority 1: Independent Safety E-Stop Preemption -->
+      <Sequence name="EstopBranch">
+        <Condition ID="IsEstopActive"/>
+        <Action ID="EnterEstop"/>
+      </Sequence>
+
+      <!-- Priority 2: Fault Latched -->
+      <Sequence name="FaultBranch">
+        <Condition ID="IsFaultActive"/>
+        <Action ID="HoldFault"/>
+      </Sequence>
+
+      <!-- Priority 3: Stop & Unlock Command -->
+      <Sequence name="StopBranch">
+        <Condition ID="HasStopRequest"/>
+        <Action ID="StopAndUnlock"/>
+      </Sequence>
+
+      <!-- Priority 4: Pause Command / Held Pause State -->
+      <Sequence name="PauseBranch">
+        <Condition ID="IsPausedOrPauseRequested"/>
+        <Action ID="HoldPaused"/>
+      </Sequence>
+
+      <!-- Priority 5: Active Target Tracking & Re-acquisition -->
+      <Sequence name="ActiveGoalBranch">
+        <Condition ID="HasActiveGoal"/>
+        <Fallback name="TrackOrRecoverSelector">
+          <Action ID="TrackVisibleTarget"/>
+          <Action ID="OccludedPredict"/>
+          <Action ID="SearchTarget"/>
+          <Action ID="SafetyHoldWait"/>
+          <Action ID="SearchTimeoutIdle"/>
+        </Fallback>
+      </Sequence>
+
+      <!-- Priority 6: Safe Idle -->
+      <Action ID="IdleAction"/>
+    </Fallback>
+  </BehaviorTree>
+</root>

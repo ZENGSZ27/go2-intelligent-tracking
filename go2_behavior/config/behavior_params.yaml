@@ -1,0 +1,51 @@
+behavior_manager_node:
+  ros__parameters:
+    tick_hz: 20.0
+    default_target_class: "person"
+    auto_lock_on_start: false
+
+    # Timing & timeout parameters (Stage 5)
+    detection_stale_sec: 0.50
+    occlusion_enter_sec: 0.35
+    occlusion_predict_sec: 1.50
+    search_timeout_sec: 8.00
+    search_sweep_half_sec: 4.00
+    search_default_bearing_rad: 0.55
+
+    # Lock / safety policies
+    clear_lock_on_search_timeout: true
+    clear_lock_on_estop: true
+    require_safety_status: false
+    safety_stale_sec: 1.00
+    safety_hold_timeout_sec: 8.00
+    reid_switch_min_missing_sec: 0.25
+    distractor_memory_sec: 12.00
+    point_select_starts_tracking: true
+
+    # 3D/2D Kalman constant-velocity prediction parameters
+    kalman_process_noise_pos: 0.08
+    kalman_process_noise_vel: 0.60
+    kalman_measurement_noise_pos: 0.12
+    kalman_vel_decay_per_sec: 0.85
+    kalman_max_speed_mps: 2.50
+    kalman_min_predict_dist_m: 0.35
+    kalman_max_predict_dist_m: 8.00
+
+    # ReID appearance matching & kinematic gating
+    reid_reacquire_thresh: 0.72
+    min_track_confidence: 0.25
+    min_reacquire_confidence: 0.30
+    require_reid_for_id_switch: true
+    kinematic_gate_expire_sec: 4.00
+    reacquire_base_jump_m: 1.00
+    reacquire_max_speed_mps: 1.80
+    reacquire_base_bearing_rad: 0.45
+    reacquire_bearing_rate_rad_s: 0.55
+    min_bbox_area_ratio: 0.25
+    max_bbox_area_ratio: 4.00
+
+    # Point-selection camera defaults (updated dynamically from /camera/camera_info)
+    image_width: 1280.0
+    image_height: 720.0
+    point_bbox_margin_norm: 0.03
+    point_max_dist_norm: 0.25

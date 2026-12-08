@@ -1,0 +1,6 @@
+# Engage or release software emergency stop on the safety supervisor.
+bool engage
+string reason
+---
+bool success
+string message
