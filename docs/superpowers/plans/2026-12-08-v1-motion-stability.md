@@ -25,3 +25,12 @@ Reviewed `E:/AI-AGENT/CODEX-PROJECT/nitree/go2_gesture` and the earlier chat “
 
 - [x] Reproduce the stale-hold trigger after camera silence; port the 0.75 s frame-gap reset and retain cooldown, with pure and ROS node regression tests.
 - [ ] Document the reference and the staged sensor-only/gesture/command-chain checks.
+
+## Sustained-run investigation
+
+The first completed 60 s workloads at `a6bd230` failed (straight twice, curve once), with 0 collisions but tracking occupancy only 32% / 55.1% / 32%. Reports remain in `go2_tests/results/v1_stability`. Interrupted later repetitions are not counted as completed trials.
+
+- The straight actor reverses instantly at 0.28 m/s, beyond the robot's 0.25 m/s reverse bound. Captured camera frames show the approaching person clipped outside the camera's vertical field. Do not hide this limit by increasing speed bounds or weakening loss-stop rules.
+- A high publication threshold discarded fresh low-score measurements already associated by ByteTrack. Added a 0.35 s, overlapping raw-ID continuation gate using the existing low confidence threshold. New weak IDs, missing measurements, stale IDs and large jumps are rejected; confidence is never fabricated. The downstream behavior confidence gate remains enabled.
+- In the curve diagnostic replay, actual position changes were about 0.25 m/s at times when the upstream forward command was about 0.13 m/s. Range gradually shrank from about 1.22 m toward 1.0 m. Test bounded, low-pass-filtered linear feedback in the simulation adapter; actual robot gains remain outside this change.
+- Extended the real ROS regression through `sim_motion_adapter`: the old adapter failed to zero within 100 ms after an upstream pause. It now clears its smoother and compensation on zero commands, timeouts and safety stops. This is command-chain timing, not a measured physical stopping guarantee.

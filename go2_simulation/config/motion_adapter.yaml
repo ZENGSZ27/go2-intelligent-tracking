@@ -30,6 +30,11 @@ sim_motion_adapter:
     # Compensate Gazebo quadruped stance slip and open-loop CHAMP yaw drift
     quadruped_linear_gain: 1.08
     quadruped_linear_cap: 0.48
+    # Close the simulated gait velocity loop; bounded trim rejects stance drift.
+    quadruped_linear_kp: 0.50
+    quadruped_linear_ki: 1.0
+    quadruped_linear_trim_cap: 0.18
+    quadruped_odom_timeout_sec: 0.50
     quadruped_angular_gain: 1.30
     quadruped_angular_cap: 0.58
     quadruped_angular_kp: 0.40

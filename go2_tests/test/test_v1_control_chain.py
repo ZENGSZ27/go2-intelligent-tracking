@@ -16,7 +16,7 @@ from sensor_msgs.msg import LaserScan
 
 
 def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
-    """No SDK is loaded: only behavior, controller, planner, smoother and safety."""
+    """No SDK is loaded: behavior through the final simulation actuator command."""
     topics = ('/perception/detections', '/perception/target', '/behavior/state',
               '/behavior/predicted_target', '/tracking/cmd_vel', '/planning/cmd_vel',
               '/control/cmd_vel', '/cmd_vel', '/scan', '/odom', '/safety/status',
@@ -47,10 +47,14 @@ def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
               'planner_mode:=v1_safety_zone')
         smoother = start('go2_control', 'velocity_smoother_node', 'control_params.yaml')
         start('go2_safety', 'safety_supervisor_node', 'safety_params.yaml')
+        start('go2_simulation', 'sim_motion_adapter', 'motion_adapter.yaml',
+              'input_topic:=/v1_test/cmd_vel', 'accept_cmd_vel_fallback:=false',
+              'output_topic:=/v1_test/actuator_cmd')
 
-        states, commands, safety = [], [], []
+        states, commands, safety, actuator_commands = [], [], [], []
         probe.create_subscription(BehaviorState, '/v1_test/behavior/state', states.append, 10)
         probe.create_subscription(Twist, '/v1_test/cmd_vel', commands.append, 10)
+        probe.create_subscription(Twist, '/v1_test/actuator_cmd', actuator_commands.append, 10)
         probe.create_subscription(SafetyStatus, '/v1_test/safety/status', safety.append, 10)
         detection_pub = probe.create_publisher(TargetArray, '/v1_test/perception/detections', 5)
         target_pub = probe.create_publisher(TargetState, '/v1_test/perception/target', 5)
@@ -110,6 +114,11 @@ def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
         def moving():
             return bool(commands) and commands[-1].linear.x > 0.01
 
+        def actuator_zero():
+            return bool(actuator_commands) and (
+                actuator_commands[-1].linear.x, actuator_commands[-1].linear.y,
+                actuator_commands[-1].angular.z) == (0.0, 0.0, 0.0)
+
         def set_mode(command):
             return call(mode, SetTrackingMode.Request(command=command))
 
@@ -117,8 +126,10 @@ def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
         assert states[-1].state == BehaviorState.STATE_IDLE
         call(lock, SetTargetLock.Request(lock=True, target_id=7, norm_x=-1.0, norm_y=-1.0))
         wait_for(moving)
+        wait_for(lambda: bool(actuator_commands) and actuator_commands[-1].linear.x > 0.20)
         set_mode('pause')
         wait_for(lambda: states[-1].state == BehaviorState.STATE_PAUSED and zero())
+        wait_for(actuator_zero, timeout=0.10)
         set_mode('resume')
         wait_for(moving)
 
