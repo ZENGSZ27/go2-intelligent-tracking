@@ -83,6 +83,7 @@ def _launch_setup(context, *args, **kwargs):
             perception_device=perception_device,
             publish_debug_image=publish_debug,
             auto_lock_on_start=auto_lock,
+            enable_target_recovery=(planner_mode != 'v1_safety_zone'),
         )
     )
 

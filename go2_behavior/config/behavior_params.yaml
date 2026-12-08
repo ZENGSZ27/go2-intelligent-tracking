@@ -3,6 +3,7 @@ behavior_manager_node:
     tick_hz: 20.0
     default_target_class: "person"
     auto_lock_on_start: false
+    enable_target_recovery: true  # V1 bringup overrides false: stop/unlock on target loss
 
     # Timing & timeout parameters (Stage 5)
     detection_stale_sec: 0.50

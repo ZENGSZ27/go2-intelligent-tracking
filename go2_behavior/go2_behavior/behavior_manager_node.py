@@ -145,6 +145,7 @@ class BehaviorManagerNode(Node):
         self.declare_parameter('tick_hz', defaults.tick_hz)
         self.declare_parameter('default_target_class', defaults.default_target_class)
         self.declare_parameter('auto_lock_on_start', defaults.auto_lock_on_start)
+        self.declare_parameter('enable_target_recovery', defaults.enable_target_recovery)
         self.declare_parameter('detection_stale_sec', defaults.detection_stale_sec)
         self.declare_parameter('occlusion_enter_sec', defaults.occlusion_enter_sec)
         self.declare_parameter('occlusion_predict_sec', defaults.occlusion_predict_sec)
@@ -205,6 +206,7 @@ class BehaviorManagerNode(Node):
             tick_hz=float(self.get_parameter('tick_hz').value),
             default_target_class=str(self.get_parameter('default_target_class').value),
             auto_lock_on_start=bool(self.get_parameter('auto_lock_on_start').value),
+            enable_target_recovery=bool(self.get_parameter('enable_target_recovery').value),
             detection_stale_sec=float(self.get_parameter('detection_stale_sec').value),
             occlusion_enter_sec=float(self.get_parameter('occlusion_enter_sec').value),
             occlusion_predict_sec=float(self.get_parameter('occlusion_predict_sec').value),

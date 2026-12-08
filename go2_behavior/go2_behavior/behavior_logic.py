@@ -87,6 +87,7 @@ class BehaviorConfig:
     tick_hz: float = 20.0
     default_target_class: str = 'person'
     auto_lock_on_start: bool = False
+    enable_target_recovery: bool = True
     detection_stale_sec: float = 0.50
     occlusion_enter_sec: float = 0.35
     occlusion_predict_sec: float = 1.50
@@ -443,6 +444,8 @@ class BehaviorSupervisor:
             self._act_stop(now)
             return (True, self._state, 'Tracking stopped and unlocked')
         if cmd == 'search':
+            if not self.cfg.enable_target_recovery:
+                return (False, self._state, 'Rejected "search": target recovery disabled (V1)')
             if not self._safe_to_search(now):
                 return (False, self._state, 'Rejected "search": safety blocks motion')
             self._pending_pause = False
@@ -509,6 +512,10 @@ class BehaviorSupervisor:
                 self._update_from_observation(matched, now)
                 self._transition(STATE_TRACKING, now, f'{source}: tracking locked id={self._locked_target_id}')
                 return (True, f'Tracking target id={self._locked_target_id}')
+            if not self.cfg.enable_target_recovery:
+                self._pending_reason = 'Target absent; stopped with recovery disabled (V1)'
+                self._act_stop(now)
+                return (False, 'No visible locked target; stopped')
             if self._safe_to_search(now):
                 self._prepare_search_direction()
                 self._transition(STATE_SEARCHING, now, f'{source}: locked target absent, searching')
@@ -525,6 +532,11 @@ class BehaviorSupervisor:
             self._latch_target(primary, now, candidates=candidates)
             self._transition(STATE_TRACKING, now, f'{source}: auto-locked id={primary.target_id}')
             return (True, f'Auto-locked target id={primary.target_id}')
+
+        if not self.cfg.enable_target_recovery:
+            self._pending_reason = 'No visible target; stopped with recovery disabled (V1)'
+            self._act_stop(now)
+            return (False, 'No visible target; stopped')
 
         if self._safe_to_search(now):
             self._auto_lock_pending = True
@@ -644,6 +656,10 @@ class BehaviorSupervisor:
             )
             self._transition(STATE_TRACKING, now, reason)
             return NodeStatus.RUNNING
+
+        if not self.cfg.enable_target_recovery:
+            self._pending_reason = 'Target lost; stopped and unlocked (V1)'
+            return self._act_stop(now)
 
         if self._locked_target_id >= 0 and not self._explicit_lost_seen:
             missing_sec = max(0.0, now - self._last_seen_time)
@@ -793,6 +809,9 @@ class BehaviorSupervisor:
         if direct is not None:
             self._record_co_observed_distractors(candidates, direct.target_id, now)
             return direct
+
+        if not self.cfg.enable_target_recovery:
+            return None
 
         missing_sec = max(0.0, now - self._last_seen_time)
         if (

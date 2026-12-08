@@ -52,6 +52,47 @@ def _person(
     )
 
 
+def test_v1_target_loss_stops_unlocks_and_requires_manual_restart():
+    cfg = BehaviorConfig(auto_lock_on_start=True)
+    cfg.enable_target_recovery = False
+    sup = BehaviorSupervisor(cfg)
+    sup.on_detections([_person(7, now=0.0)], now=0.0)
+    assert sup.tick(0.0).state == STATE_TRACKING
+    sup.on_detections([], now=0.1)
+    out = sup.tick(0.1)
+    assert out.state == STATE_IDLE
+    assert out.locked_target_id == -1
+    assert out.predicted_target is None
+    sup.on_detections([_person(7, now=1.0)], now=1.0)
+    assert sup.tick(1.0).state == STATE_IDLE
+    assert sup.handle_set_tracking_mode('start', 1.0)[0]
+    assert sup.tick(1.0).state == STATE_TRACKING
+
+
+def test_v1_does_not_reidentify_another_person_after_target_loss():
+    cfg = BehaviorConfig()
+    cfg.enable_target_recovery = False
+    sup = BehaviorSupervisor(cfg)
+    sup.on_detections([_person(7, now=0.0)], now=0.0)
+    sup.handle_set_target_lock(True, 7, '', 0.0, 0.0, now=0.0)
+    sup.tick(0.0)
+    sup.on_detections([_person(14, reid=0.99, now=1.0)], now=1.0)
+    out = sup.tick(1.0)
+    assert out.state == STATE_IDLE
+    assert out.locked_target_id == -1
+
+
+def test_v1_rejects_search_and_start_without_a_visible_target():
+    cfg = BehaviorConfig()
+    cfg.enable_target_recovery = False
+    sup = BehaviorSupervisor(cfg)
+    for command in ('search', 'start', 'resume'):
+        ok, state, _ = sup.handle_set_tracking_mode(command, now=0.0)
+        assert not ok
+        assert state == STATE_IDLE
+        assert sup.tick(0.0).state == STATE_IDLE
+
+
 def test_auto_lock_on_start_and_occlusion_reid_reacquire():
     cfg = BehaviorConfig(auto_lock_on_start=True, occlusion_enter_sec=0.35, occlusion_predict_sec=1.5)
     sup = BehaviorSupervisor(cfg)

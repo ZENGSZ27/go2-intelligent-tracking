@@ -116,6 +116,7 @@ def build_core_perception_fusion_behavior(
     perception_device: str,
     publish_debug_image: bool,
     auto_lock_on_start: bool,
+    enable_target_recovery: bool = True,
 ) -> List:
     sim_time_str = bool_str(use_sim_time)
     model_path = resolve_perception_model_path(perception_backend)
@@ -142,6 +143,7 @@ def build_core_perception_fusion_behavior(
             {
                 'use_sim_time': sim_time_str,
                 'auto_lock_on_start': bool_str(auto_lock_on_start),
+                'enable_target_recovery': bool_str(enable_target_recovery),
             },
         ),
     ]
