@@ -790,6 +790,11 @@ class BehaviorSupervisor:
                 else:
                     merged[det.target_id] = det
 
+        # V1 requires a visible detection: old fused data cannot resurrect a
+        # person explicitly missing from the newest camera frame.
+        if not self.cfg.enable_target_recovery:
+            return list(merged.values())
+
         for tid, fused in list(self._fused_by_id.items()):
             if (now - fused.timestamp) > self.cfg.detection_stale_sec:
                 continue

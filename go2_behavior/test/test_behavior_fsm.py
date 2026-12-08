@@ -57,6 +57,7 @@ def test_v1_target_loss_stops_unlocks_and_requires_manual_restart():
     cfg.enable_target_recovery = False
     sup = BehaviorSupervisor(cfg)
     sup.on_detections([_person(7, now=0.0)], now=0.0)
+    sup.on_fused_target(_person(7, now=0.0), now=0.0)
     assert sup.tick(0.0).state == STATE_TRACKING
     sup.on_detections([], now=0.1)
     out = sup.tick(0.1)

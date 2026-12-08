@@ -1,0 +1,171 @@
+"""Exercise actual V1 ROS nodes with synthetic sensors and no hardware driver."""
+import math
+import os
+import subprocess
+import time
+
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from geometry_msgs.msg import Twist
+from go2_interfaces.msg import BehaviorState, SafetyStatus, TargetArray, TargetState
+from go2_interfaces.srv import SafetyEstop, SetTargetLock, SetTrackingMode
+from nav_msgs.msg import Odometry
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
+
+
+def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
+    """No SDK is loaded: only behavior, controller, planner, smoother and safety."""
+    topics = ('/perception/detections', '/perception/target', '/behavior/state',
+              '/behavior/predicted_target', '/tracking/cmd_vel', '/planning/cmd_vel',
+              '/control/cmd_vel', '/cmd_vel', '/scan', '/odom', '/safety/status',
+              '/behavior/set_target_lock', '/behavior/set_tracking_mode', '/safety/estop')
+    remaps = [arg for topic in topics for arg in ('-r', f'{topic}:=/v1_test{topic}')]
+    processes, logs = [], []
+
+    def start(package, executable, config, *overrides):
+        executable_path = os.path.join(get_package_prefix(package), 'lib', package, executable)
+        params = os.path.join(get_package_share_directory(package), 'config', config)
+        log = open(tmp_path / f'{executable}.log', 'w')
+        logs.append(log)
+        command = [executable_path, '--ros-args', '--params-file', params,
+                   '-p', 'use_sim_time:=false', *remaps]
+        for override in overrides:
+            command.extend(['-p', override])
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+        processes.append(process)
+        return process
+
+    rclpy.init()
+    probe = Node('v1_acceptance_probe')
+    try:
+        start('go2_behavior', 'behavior_manager_node', 'behavior_params.yaml',
+              'enable_target_recovery:=false', 'auto_lock_on_start:=false')
+        start('go2_control', 'tracking_controller_node', 'control_params.yaml')
+        start('go2_navigation', 'local_planner_node', 'local_planner_params.yaml',
+              'planner_mode:=v1_safety_zone')
+        smoother = start('go2_control', 'velocity_smoother_node', 'control_params.yaml')
+        start('go2_safety', 'safety_supervisor_node', 'safety_params.yaml')
+
+        states, commands, safety = [], [], []
+        probe.create_subscription(BehaviorState, '/v1_test/behavior/state', states.append, 10)
+        probe.create_subscription(Twist, '/v1_test/cmd_vel', commands.append, 10)
+        probe.create_subscription(SafetyStatus, '/v1_test/safety/status', safety.append, 10)
+        detection_pub = probe.create_publisher(TargetArray, '/v1_test/perception/detections', 5)
+        target_pub = probe.create_publisher(TargetState, '/v1_test/perception/target', 5)
+        scan_pub = probe.create_publisher(LaserScan, '/v1_test/scan', qos_profile_sensor_data)
+        odom_pub = probe.create_publisher(Odometry, '/v1_test/odom', 10)
+        lock = probe.create_client(SetTargetLock, '/v1_test/behavior/set_target_lock')
+        mode = probe.create_client(SetTrackingMode, '/v1_test/behavior/set_tracking_mode')
+        estop = probe.create_client(SafetyEstop, '/v1_test/safety/estop')
+        visible, scan_enabled, obstacle = True, True, False
+
+        def publish_inputs():
+            target = TargetState(target_id=7, class_name='person', confidence=0.95,
+                                 distance=2.0, distance_valid=visible,
+                                 tracking_status=TargetState.STATUS_TRACKING if visible
+                                 else TargetState.STATUS_LOST)
+            target.header.stamp = probe.get_clock().now().to_msg()
+            target.bbox = [500.0, 100.0, 700.0, 600.0]
+            target.position_3d.x = 2.0
+            detection_pub.publish(TargetArray(targets=[target] if visible else []))
+            target_pub.publish(target)
+            if scan_enabled:
+                ranges = [10.0] * 72
+                if obstacle:
+                    ranges[36] = 0.30
+                scan_pub.publish(LaserScan(angle_min=-math.pi,
+                                           angle_increment=math.pi / 36.0,
+                                           range_min=0.15, range_max=15.0, ranges=ranges))
+            odom = Odometry()
+            odom.header.stamp = target.header.stamp
+            odom.pose.pose.orientation.w = 1.0
+            odom_pub.publish(odom)
+
+        def wait_for(predicate, timeout=3.0):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                assert all(p.poll() is None for p in processes if p is not smoother), 'ROS node exited'
+                publish_inputs()
+                rclpy.spin_once(probe, timeout_sec=0.01)
+                if predicate():
+                    return
+                time.sleep(0.01)
+            log_text = '\n'.join(p.read_text()[-1500:] for p in tmp_path.glob('*.log'))
+            raise AssertionError(f'V1 ROS condition timed out; node logs:\n{log_text}')
+
+        def call(client, request):
+            wait_for(client.service_is_ready)
+            future = client.call_async(request)
+            wait_for(future.done)
+            response = future.result()
+            assert response.success, response.message
+            return response
+
+        def zero():
+            return bool(commands) and (commands[-1].linear.x, commands[-1].linear.y,
+                                       commands[-1].angular.z) == (0.0, 0.0, 0.0)
+
+        def moving():
+            return bool(commands) and commands[-1].linear.x > 0.01
+
+        def set_mode(command):
+            return call(mode, SetTrackingMode.Request(command=command))
+
+        wait_for(lambda: bool(states) and bool(safety) and zero())
+        assert states[-1].state == BehaviorState.STATE_IDLE
+        call(lock, SetTargetLock.Request(lock=True, target_id=7, norm_x=-1.0, norm_y=-1.0))
+        wait_for(moving)
+        set_mode('pause')
+        wait_for(lambda: states[-1].state == BehaviorState.STATE_PAUSED and zero())
+        set_mode('resume')
+        wait_for(moving)
+
+        obstacle = True
+        wait_for(lambda: not safety[-1].safe_to_move and zero())
+        obstacle = False
+        wait_for(moving)
+        set_mode('stop')
+        wait_for(lambda: states[-1].state == BehaviorState.STATE_IDLE and zero())
+        assert states[-1].locked_target_id == -1
+        set_mode('start')
+        wait_for(moving)
+
+        visible = False
+        wait_for(lambda: states[-1].state == BehaviorState.STATE_IDLE and zero())
+        assert states[-1].locked_target_id == -1
+        visible = True
+        time.sleep(0.1)
+        start_time = time.monotonic()
+        wait_for(lambda: time.monotonic() - start_time > 0.3)
+        assert states[-1].state == BehaviorState.STATE_IDLE and zero()
+
+        set_mode('start')
+        wait_for(moving)
+        call(estop, SafetyEstop.Request(engage=True, reason='V1 ROS acceptance'))
+        wait_for(lambda: safety[-1].estop_active and zero())
+        call(estop, SafetyEstop.Request(engage=False, reason='release'))
+        wait_for(lambda: states[-1].state == BehaviorState.STATE_IDLE and zero())
+        set_mode('start')
+        wait_for(moving)
+
+        smoother.terminate()
+        smoother.wait(timeout=5.0)
+        wait_for(lambda: safety[-1].cmd_timeout and zero())
+        scan_enabled = False
+        wait_for(lambda: safety[-1].sensor_timeout and zero())
+    finally:
+        for process in reversed(processes):
+            if process.poll() is None:
+                process.terminate()
+        for process in processes:
+            try:
+                process.wait(timeout=5.0)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=3.0)
+        for log in logs:
+            log.close()
+        probe.destroy_node()
+        rclpy.shutdown()
