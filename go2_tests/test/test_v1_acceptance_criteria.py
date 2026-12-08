@@ -55,3 +55,26 @@ def test_distance_sample_coverage_is_reported_even_without_valid_range():
     finally:
         monitor.destroy_node()
         rclpy.shutdown()
+
+
+def test_cached_target_does_not_count_as_fresh_distance_after_stream_stops(monkeypatch):
+    import rclpy
+    from go2_interfaces.msg import TargetState
+    import go2_tests.metrics_collector as collector
+
+    rclpy.init()
+    monitor = collector.BenchmarkMonitorNode(use_sim_time=False)
+    try:
+        clock = [1.0]
+        monkeypatch.setattr(collector.time, 'monotonic', lambda: clock[0])
+        monitor.start_window()
+        monitor._on_target(TargetState(distance=1.2, distance_valid=True))
+        monitor._record_sample_locked()
+        assert monitor.samples[-1].target_valid
+        clock[0] += 0.6
+        monitor._record_sample_locked()
+        assert not monitor.samples[-1].target_valid
+        assert monitor.summarize_window()['fused_distance_valid_ratio'] == 0.5
+    finally:
+        monitor.destroy_node()
+        rclpy.shutdown()

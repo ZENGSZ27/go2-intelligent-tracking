@@ -143,6 +143,7 @@ class BenchmarkMonitorNode(Node):
         self.latest_obstacles_gt: List[Tuple[float, float]] = []
         self.latest_detections: Optional[TargetArray] = None
         self.latest_target: Optional[TargetState] = None
+        self._last_target_wall: Optional[float] = None
         self.latest_behavior: Optional[BehaviorState] = None
         self.latest_safety: Optional[SafetyStatus] = None
         self.latest_cmd_vel: Optional[Tuple[float, float, float]] = None
@@ -215,6 +216,8 @@ class BenchmarkMonitorNode(Node):
         cmd_vx = self.latest_cmd_vel[0] if self.latest_cmd_vel else 0.0
         cmd_wz = self.latest_cmd_vel[2] if self.latest_cmd_vel else 0.0
         cmd_spd = math.hypot(self.latest_cmd_vel[0], self.latest_cmd_vel[1]) if self.latest_cmd_vel else 0.0
+        target_fresh = (self._last_target_wall is not None
+                        and 0.0 <= now_w - self._last_target_wall <= 0.50)
 
         self.samples.append(
             SamplePoint(
@@ -225,7 +228,7 @@ class BenchmarkMonitorNode(Node):
                 target_gt_xy=self.latest_target_gt,
                 target_dist=float(self.latest_target.distance) if self.latest_target else None,
                 target_bearing=float(self.latest_target.bearing) if self.latest_target else None,
-                target_valid=bool(self.latest_target.distance_valid) if self.latest_target else False,
+                target_valid=target_fresh and bool(self.latest_target.distance_valid) if self.latest_target else False,
                 target_id=int(self.latest_target.target_id) if self.latest_target else -1,
                 reid_sim=float(self.latest_target.reid_similarity) if self.latest_target else 0.0,
                 behavior_state=int(self.latest_behavior.state) if self.latest_behavior else -1,
@@ -292,6 +295,7 @@ class BenchmarkMonitorNode(Node):
         with self._lock:
             self.counts['target'] += 1
             self.latest_target = msg
+            self._last_target_wall = now_w
             key = _stamp_key(msg.header.stamp)
             det_w = self._det_wall_by_stamp.get(key)
             img_w = self._img_wall_by_stamp.get(key)
