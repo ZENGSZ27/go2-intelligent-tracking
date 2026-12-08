@@ -4,6 +4,8 @@ behavior_manager_node:
     default_target_class: "person"
     auto_lock_on_start: false
     enable_target_recovery: true  # V1 bringup overrides false: stop/unlock on target loss
+    # V1 stops immediately; only the same target may resume within this wall-time window.
+    v1_detection_grace_sec: 0.20
 
     # Timing & timeout parameters (Stage 5)
     detection_stale_sec: 0.50

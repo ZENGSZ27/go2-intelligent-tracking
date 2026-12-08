@@ -65,9 +65,77 @@ def test_brief_estop_pulse_between_ticks_cannot_resume_tracking():
     assert sup.tick(1.04).state == STATE_IDLE
 
 
-def test_v1_target_loss_stops_unlocks_and_requires_manual_restart():
+def _v1_hold_supervisor():
+    wall = [10.0]
+    sup = BehaviorSupervisor(BehaviorConfig(enable_target_recovery=False),
+                             steady_time=lambda: wall[0])
+    sup.on_detections([_person(7, now=1.0)], now=1.0)
+    sup.handle_set_target_lock(True, 7, '', 0.0, 0.0, now=1.0)
+    assert sup.tick(1.0).state == STATE_TRACKING
+    return sup, wall
+
+
+def test_v1_brief_missing_detection_stops_then_resumes_only_same_id():
+    sup, wall = _v1_hold_supervisor()
+    sup.on_detections([], now=1.1)
+    held = sup.tick(1.1)
+    assert held.state == STATE_PAUSED and held.locked_target_id == 7
+    assert held.predicted_target is None
+    wall[0] += 0.10
+    sup.on_detections([_person(14, reid=0.99, now=1.2)], now=1.2)
+    assert sup.tick(1.2).state == STATE_PAUSED
+    wall[0] += 0.05
+    sup.on_detections([_person(7, now=1.25)], now=1.25)
+    resumed = sup.tick(1.25)
+    assert resumed.state == STATE_TRACKING and resumed.locked_target_id == 7
+    assert resumed.predicted_target is None
+
+
+def test_v1_hold_expires_on_wall_time_even_if_ros_clock_is_frozen():
+    sup, wall = _v1_hold_supervisor()
+    sup.on_detections([], now=1.0)
+    assert sup.tick(1.0).state == STATE_PAUSED
+    wall[0] += 0.201
+    expired = sup.tick(1.0)
+    assert expired.state == STATE_IDLE and expired.locked_target_id == -1
+    sup.on_detections([_person(7, now=1.0)], now=1.0)
+    assert sup.tick(1.0).state == STATE_IDLE
+
+
+def test_v1_late_return_cannot_resume_before_timeout_tick_runs():
+    sup, wall = _v1_hold_supervisor()
+    sup.on_detections([], now=1.1)
+    assert sup.tick(1.1).state == STATE_PAUSED
+    wall[0] += 0.201
+    sup.on_detections([_person(7, now=1.3)], now=1.3)
+    assert sup.tick(1.3).state == STATE_IDLE
+
+
+def test_v1_operator_pause_cancels_short_loss_auto_resume():
+    sup, wall = _v1_hold_supervisor()
+    sup.on_detections([], now=1.1)
+    assert sup.tick(1.1).state == STATE_PAUSED
+    sup.handle_set_tracking_mode('pause', now=1.11)
+    wall[0] += 0.10
+    sup.on_detections([_person(7, now=1.2)], now=1.2)
+    assert sup.tick(1.2).state == STATE_PAUSED
+
+
+def test_v1_estop_during_hold_cannot_auto_resume_after_release():
+    sup, wall = _v1_hold_supervisor()
+    sup.on_detections([], now=1.1)
+    assert sup.tick(1.1).state == STATE_PAUSED
+    sup.on_safety_status(SafetyRecord(estop_active=True), now=1.11)
+    sup.on_safety_status(SafetyRecord(estop_active=False), now=1.12)
+    wall[0] += 0.10
+    sup.on_detections([_person(7, now=1.2)], now=1.2)
+    assert sup.tick(1.2).state == STATE_IDLE
+
+
+def test_strict_v1_target_loss_stops_unlocks_and_requires_manual_restart():
     cfg = BehaviorConfig(auto_lock_on_start=True)
     cfg.enable_target_recovery = False
+    cfg.v1_detection_grace_sec = 0.0
     sup = BehaviorSupervisor(cfg)
     sup.on_detections([_person(7, now=0.0)], now=0.0)
     sup.on_fused_target(_person(7, now=0.0), now=0.0)
@@ -86,6 +154,7 @@ def test_v1_target_loss_stops_unlocks_and_requires_manual_restart():
 def test_v1_does_not_reidentify_another_person_after_target_loss():
     cfg = BehaviorConfig()
     cfg.enable_target_recovery = False
+    cfg.v1_detection_grace_sec = 0.0
     sup = BehaviorSupervisor(cfg)
     sup.on_detections([_person(7, now=0.0)], now=0.0)
     sup.handle_set_target_lock(True, 7, '', 0.0, 0.0, now=0.0)

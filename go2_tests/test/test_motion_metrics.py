@@ -30,6 +30,10 @@ def test_motion_statistics_separate_expected_motion_from_intended_stop():
     assert statistics['expected_motion_samples'] == 3
     assert statistics['longest_motion_interruption_ms'] == 200.0
     assert statistics['max_linear_step_mps'] == 0.1
+    assert statistics['max_continuous_linear_step_mps'] == 0.0
+    assert module.command_motion_statistics([
+        (0.0, 0.1, 0.0, 0.0, True), (0.02, 0.4, 0.0, 0.0, True)
+    ])['max_continuous_linear_step_mps'] == 0.3
 
 
 def test_collector_uses_ground_truth_motion_to_detect_zero_output():
@@ -75,7 +79,8 @@ def test_stability_gate_rejects_command_gaps_and_unobserved_motion():
         perception_to_control_p95_ms=70.0, fused_distance_valid_ratio=0.99,
     )
     motion = dict(expected_motion_samples=100, longest_motion_interruption_ms=0.0,
-                  max_linear_step_mps=0.01, max_angular_step_rps=0.02)
+                  max_linear_step_mps=0.01, max_angular_step_rps=0.02,
+                  max_continuous_linear_step_mps=0.01, max_continuous_angular_step_rps=0.02)
     metrics['command_motion'] = dict(motion)
     metrics['backend_motion'] = dict(motion)
     assert all(module.stability_assertions(metrics).values())

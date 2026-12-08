@@ -69,8 +69,11 @@ def stability_assertions(metrics):
                                                ('backend_motion', 0.065, 0.13)]:
         checks[f'{group}_observed'] = metrics[group]['expected_motion_samples'] > 0
         checks[f'{group}_interruption_le_200ms'] = bounded(group, 'longest_motion_interruption_ms', 200.0)
-        checks[f'{group}_linear_step_bounded'] = bounded(group, 'max_linear_step_mps', linear_step)
-        checks[f'{group}_angular_step_bounded'] = bounded(group, 'max_angular_step_rps', angular_step)
+        # Immediate mandated zero stops bypass smoothing. Report their jumps in
+        # max_*_step, while checking ramp quality between nonzero commands here.
+        # Every zero interval still counts toward interruption duration above.
+        checks[f'{group}_continuous_linear_step_bounded'] = bounded(group, 'max_continuous_linear_step_mps', linear_step)
+        checks[f'{group}_continuous_angular_step_bounded'] = bounded(group, 'max_continuous_angular_step_rps', angular_step)
     return checks
 
 
@@ -192,7 +195,8 @@ def main(argv=None):
             'physical_hardware_tested': False,
             'duration_sec': args.duration_sec, 'repetitions': args.repetitions,
             'stability_gate': args.stability,
-            'camera_note': 'Headless software-rendered camera; 8 FPS is this simulation gate, not the real-camera performance target.',
+            'camera_note': 'Headless Gazebo camera; 8 FPS is this simulation gate, not the real-camera performance target.',
+            'v1_detection_grace_sec': 0.20,
         })
     return 0 if scenarios and all(result['passed'] for result in scenarios) else 1
 

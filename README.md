@@ -2,7 +2,7 @@
 
 ROS 2 Humble system for autonomous target detection, Camera-LiDAR 3D tracking, occlusion re-identification, local obstacle avoidance, hand-gesture interaction, and real-time web supervision on **Unitree Go2 EDU** (Gazebo Classic 11 simulation, MuJoCo step-sim, and physical hardware via Unitree SDK2).
 
-**V1 acceptance baseline:** Select `planner_mode:=v1_safety_zone` in `tracking_real.launch.py` or `tracking_sim.launch.py`. V1 now stops and unlocks on target loss, without prediction/search or automatic ReID switching; explicit operator restart is required. Hardware transmission remains locked by default. See [V1 acceptance and hardware tests](docs/V1_ACCEPTANCE_GUIDE.md) and [separate V1 results](go2_tests/results/v1/benchmark_report.md).
+**V1 acceptance baseline:** Select `planner_mode:=v1_safety_zone` in `tracking_real.launch.py` or `tracking_sim.launch.py`. A missing detection immediately pauses motion and retains the lock for up to 200 ms of wall time. Only the same visible target can resume within that window; persistent loss unlocks and requires operator restart. Prediction, search and automatic identity switching remain disabled. Hardware transmission is locked by default. See [V1 acceptance and hardware tests](docs/V1_ACCEPTANCE_GUIDE.md) and [initial V1 results](go2_tests/results/v1/benchmark_report.md). Sustained-motion verification is ongoing; earlier short-run results do not establish sustained stability.
 
 ```bash
 bash go2_tests/scripts/run_all_unit_tests.sh

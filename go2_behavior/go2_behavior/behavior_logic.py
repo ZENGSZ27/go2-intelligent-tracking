@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
+import time
 from typing import Dict, List, Optional, Set, Tuple
 
 from .bt_core import Action, Blackboard, Condition, Fallback, NodeStatus, Sequence
@@ -88,6 +89,7 @@ class BehaviorConfig:
     default_target_class: str = 'person'
     auto_lock_on_start: bool = False
     enable_target_recovery: bool = True
+    v1_detection_grace_sec: float = 0.20
     detection_stale_sec: float = 0.50
     occlusion_enter_sec: float = 0.35
     occlusion_predict_sec: float = 1.50
@@ -130,8 +132,12 @@ class BehaviorTickOutput:
 class BehaviorSupervisor:
     """Behavior Tree supervisor managing tracking, occlusion prediction, and search."""
 
-    def __init__(self, config: Optional[BehaviorConfig] = None) -> None:
+    def __init__(self, config: Optional[BehaviorConfig] = None, steady_time=None) -> None:
         self.cfg = config or BehaviorConfig()
+        if not 0.0 <= self.cfg.v1_detection_grace_sec <= 0.20:
+            raise ValueError('v1_detection_grace_sec must be between 0 and 0.20 seconds')
+        self._steady_time = steady_time or time.monotonic
+        self._v1_loss_since: Optional[float] = None
         self._kalman = KalmanTargetPredictor(
             process_noise_pos=self.cfg.kalman_process_noise_pos,
             process_noise_vel=self.cfg.kalman_process_noise_vel,
@@ -211,6 +217,7 @@ class BehaviorSupervisor:
                             'IsPausedOrPauseRequested',
                             lambda _: self._pending_pause or (
                                 self._state == STATE_PAUSED and not self._safety_hold_active
+                                and self._v1_loss_since is None
                             ),
                         ),
                         Action('HoldPaused', lambda bb: self._act_paused(bb.get('now'))),
@@ -276,7 +283,7 @@ class BehaviorSupervisor:
         if safety.estop_active:
             self._act_estop(float(now))
 
-    def on_detections(self, targets: List[TargetRecord], now: float) -> None:
+    def on_detections(self, targets: List[TargetRecord], now: float) -> bool:
         """Store latest detection array and check explicit STATUS_LOST for locked ID."""
         self._detections = list(targets)
         self._detections_time = float(now)
@@ -286,6 +293,14 @@ class BehaviorSupervisor:
                 if t.target_id == self._locked_target_id and t.tracking_status == STATUS_LOST:
                     self._explicit_lost_seen = True
                     break
+        if (not self.cfg.enable_target_recovery and self._locked_target_id >= 0
+                and (self._state == STATE_TRACKING or self._v1_loss_since is not None)):
+            current = select_target_by_id(self._detections, self._locked_target_id,
+                                         min_conf=self.cfg.reid.min_track_confidence)
+            if current is None and self._v1_loss_since is None:
+                self._v1_loss_since = self._steady_time()
+            return current is None or self._v1_loss_since is not None
+        return False
 
     def on_fused_target(self, target: TargetRecord, now: float) -> None:
         """Cache fused 3D target observation by target_id."""
@@ -435,6 +450,7 @@ class BehaviorSupervisor:
             ok, msg = self._handle_start_or_resume(now, source=f'Service {cmd}')
             return (ok, self._state, msg)
         if cmd == 'pause':
+            self._v1_loss_since = None
             self._pending_pause = True
             self._pending_stop = False
             self._safety_hold_active = False
@@ -568,6 +584,7 @@ class BehaviorSupervisor:
         return True
 
     def _act_estop(self, now: float) -> NodeStatus:
+        self._v1_loss_since = None
         self._pending_pause = False
         self._pending_stop = False
         self._safety_hold_active = False
@@ -580,6 +597,7 @@ class BehaviorSupervisor:
         return NodeStatus.RUNNING
 
     def _act_fault(self, now: float) -> NodeStatus:
+        self._v1_loss_since = None
         self._safety_hold_active = False
         self._transition(STATE_FAULT, now, self._fault_reason or 'Supervisor fault')
         return NodeStatus.RUNNING
@@ -596,6 +614,7 @@ class BehaviorSupervisor:
         return NodeStatus.SUCCESS
 
     def _act_paused(self, now: float) -> NodeStatus:
+        self._v1_loss_since = None
         reason = self._pending_reason if self._pending_pause else self._status_reason
         self._pending_pause = False
         self._safety_hold_active = False
@@ -649,6 +668,11 @@ class BehaviorSupervisor:
 
     def _act_track(self, now: float) -> NodeStatus:
         matched: Optional[TargetRecord] = self._bb.get('matched_target')
+        if not self.cfg.enable_target_recovery and self._v1_loss_since is not None:
+            elapsed = self._steady_time() - self._v1_loss_since
+            if elapsed < 0.0 or elapsed >= self.cfg.v1_detection_grace_sec:
+                self._pending_reason = 'Detection confirmation expired; stopped and unlocked (V1)'
+                return self._act_stop(now)
         if matched is not None:
             reid_switched = (matched.target_id != self._locked_target_id)
             self._safety_hold_active = False
@@ -662,8 +686,13 @@ class BehaviorSupervisor:
             return NodeStatus.RUNNING
 
         if not self.cfg.enable_target_recovery:
-            self._pending_reason = 'Target lost; stopped and unlocked (V1)'
-            return self._act_stop(now)
+            if self._locked_target_id < 0 or self.cfg.v1_detection_grace_sec == 0.0:
+                self._pending_reason = 'Target lost; stopped and unlocked (V1)'
+                return self._act_stop(now)
+            if self._v1_loss_since is None:
+                self._v1_loss_since = self._steady_time()
+            self._transition(STATE_PAUSED, now, 'V1 detection hold: stopped, confirming same target (200 ms max)')
+            return NodeStatus.RUNNING
 
         if self._locked_target_id >= 0 and not self._explicit_lost_seen:
             missing_sec = max(0.0, now - self._last_seen_time)
@@ -878,6 +907,7 @@ class BehaviorSupervisor:
         self._update_from_observation(target, now)
 
     def _update_from_observation(self, target: TargetRecord, now: float) -> None:
+        self._v1_loss_since = None
         self._locked_target_id = int(target.target_id)
         if target.class_name:
             self._locked_class = target.class_name
@@ -903,6 +933,7 @@ class BehaviorSupervisor:
         self._explicit_lost_seen = False
 
     def _unlock_target(self) -> None:
+        self._v1_loss_since = None
         self._locked_target_id = -1
         self._signature = None
         self._distractor_ids.clear()

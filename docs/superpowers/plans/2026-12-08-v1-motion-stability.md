@@ -24,7 +24,7 @@
 Reviewed `E:/AI-AGENT/CODEX-PROJECT/nitree/go2_gesture` and the earlier chat “继续项目6实验”. The useful integration lessons are to restart gesture holds after a frame gap, fire once per continuous hold, choose the robot-facing interface from the route rather than assuming `eth0`, and validate camera recognition before enabling motion. Retain V1's start/pause/stop/select semantics and its single safety command authority; project 6's Sit/Hello/Heart actions are not target-following commands.
 
 - [x] Reproduce the stale-hold trigger after camera silence; port the 0.75 s frame-gap reset and retain cooldown, with pure and ROS node regression tests.
-- [ ] Document the reference and the staged sensor-only/gesture/command-chain checks.
+- [x] Document the reference and the staged sensor-only/gesture/command-chain checks.
 
 ## Sustained-run investigation
 
@@ -34,3 +34,9 @@ The first completed 60 s workloads at `a6bd230` failed (straight twice, curve on
 - A high publication threshold discarded fresh low-score measurements already associated by ByteTrack. Added a 0.35 s, overlapping raw-ID continuation gate using the existing low confidence threshold. New weak IDs, missing measurements, stale IDs and large jumps are rejected; confidence is never fabricated. The downstream behavior confidence gate remains enabled.
 - In the curve diagnostic replay, actual position changes were about 0.25 m/s at times when the upstream forward command was about 0.13 m/s. Range gradually shrank from about 1.22 m toward 1.0 m. Test bounded, low-pass-filtered linear feedback in the simulation adapter; actual robot gains remain outside this change.
 - Extended the real ROS regression through `sim_motion_adapter`: the old adapter failed to zero within 100 ms after an upstream pause. It now clears its smoother and compensation on zero commands, timeouts and safety stops. This is command-chain timing, not a measured physical stopping guarantee.
+
+## User-approved detection policy refinement
+
+On 2026-12-08 the user explicitly selected: “漏检先停车并保留锁定，200 ms 内同一目标恢复可续跟；持续丢失则解锁”. This replaces immediate unlock on the first missed frame. It does not authorize movement on old estimates, prediction, search or a different identity. The short hold is PAUSED with zero output; its deadline uses a monotonic wall clock, expires before considering a late returning observation, and operator pause/stop/estop override it. Five focused tests and the actual ROS chain exercise the policy.
+
+Independent review constrained simulation velocity compensation to the original authorized direction AND calibrated effort, so it can suppress overspeed but cannot reverse or amplify obstacle-slowed commands. Invalid odometry disables feedback. All 14 packages and 184 checks / 177 independent tests passed before the detection-policy refinement; the complete suite will be rerun for the final revision.

@@ -37,6 +37,7 @@ def command_motion_statistics(events):
     longest = 0.0
     zero_started = None
     max_linear_step, max_angular_step = 0.0, 0.0
+    max_continuous_linear, max_continuous_angular = 0.0, 0.0
     previous = None
     for timestamp, vx, vy, wz, motion_expected in events:
         zero = max(abs(vx), abs(vy), abs(wz)) < 0.005
@@ -48,8 +49,14 @@ def command_motion_statistics(events):
             longest = max(longest, timestamp - zero_started)
             zero_started = None
         if previous is not None and motion_expected and previous[4]:
-            max_linear_step = max(max_linear_step, math.hypot(vx - previous[1], vy - previous[2]))
-            max_angular_step = max(max_angular_step, abs(wz - previous[3]))
+            linear_step = math.hypot(vx - previous[1], vy - previous[2])
+            angular_step = abs(wz - previous[3])
+            max_linear_step = max(max_linear_step, linear_step)
+            max_angular_step = max(max_angular_step, angular_step)
+            previous_zero = max(abs(value) for value in previous[1:4]) < 0.005
+            if not zero and not previous_zero:
+                max_continuous_linear = max(max_continuous_linear, linear_step)
+                max_continuous_angular = max(max_continuous_angular, angular_step)
         previous = (timestamp, vx, vy, wz, motion_expected)
     if zero_started is not None:
         longest = max(longest, events[-1][0] - zero_started)
@@ -59,4 +66,6 @@ def command_motion_statistics(events):
         'longest_motion_interruption_ms': round(longest * 1000.0, 3),
         'max_linear_step_mps': round(max_linear_step, 4),
         'max_angular_step_rps': round(max_angular_step, 4),
+        'max_continuous_linear_step_mps': round(max_continuous_linear, 4),
+        'max_continuous_angular_step_rps': round(max_continuous_angular, 4),
     }

@@ -96,13 +96,18 @@ def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
 
         def wait_for(predicate, timeout=3.0):
             deadline = time.monotonic() + timeout
+            next_inputs_at = 0.0
             while time.monotonic() < deadline:
                 assert all(p.poll() is None for p in processes if p is not smoother), 'ROS node exited'
-                publish_inputs()
-                rclpy.spin_once(probe, timeout_sec=0.01)
+                now = time.monotonic()
+                if now >= next_inputs_at:
+                    publish_inputs()
+                    next_inputs_at = now + 0.02
+                # Drain all ready telemetry callbacks; sleeping after each one
+                # made this observer lag hundreds of milliseconds behind reality.
+                rclpy.spin_once(probe, timeout_sec=0.003)
                 if predicate():
                     return
-                time.sleep(0.01)
             log_text = '\n'.join(p.read_text()[-1500:] for p in tmp_path.glob('*.log'))
             raise AssertionError(f'V1 ROS condition timed out; node logs:\n{log_text}')
 
@@ -146,7 +151,11 @@ def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
         wait_for(moving)
 
         obstacle = True
-        wait_for(lambda: not safety[-1].safe_to_move and zero())
+        # V1's planner may already zero the request before the safety cone sees
+        # a moving command; assert the observed obstacle and final stop together.
+        wait_for(lambda: safety[-1].min_obstacle_distance <= 0.31
+                 and not safety[-1].sensor_timeout and zero())
+        wait_for(actuator_zero, timeout=0.10)
         obstacle = False
         wait_for(moving)
         set_mode('stop')
@@ -154,6 +163,15 @@ def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
         assert states[-1].locked_target_id == -1
         set_mode('start')
         wait_for(moving)
+
+        # A brief camera miss commands a real stop but retains this identity.
+        visible = False
+        wait_for(lambda: states[-1].state == BehaviorState.STATE_PAUSED
+                 and states[-1].locked_target_id == 7 and zero())
+        wait_for(actuator_zero, timeout=0.10)
+        visible = True
+        wait_for(lambda: states[-1].state == BehaviorState.STATE_TRACKING and moving())
+        assert states[-1].locked_target_id == 7
 
         visible = False
         wait_for(lambda: states[-1].state == BehaviorState.STATE_IDLE and zero())
