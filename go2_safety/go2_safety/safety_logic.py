@@ -1,6 +1,6 @@
 """Pure safety arbitration logic for Go2 EDU intelligent tracking.
 
-Implements E-stop latch with fresh-command release requirement, 200 ms command
+Implements E-stop latch with fresh-zero-command release barrier, 200 ms command
 watchdog, 500 ms /scan freshness watchdog, directional hysteresis slowdown/stop
 cones, omnidirectional emergency stop, LiDAR fusion fallback awareness, and
 strict NaN/Inf rejection.
@@ -242,7 +242,10 @@ class SafetySupervisorLogic:
             not self._estop_active
             and self._await_fresh_cmd_after_estop
             and now_mono > self._estop_release_mono
+            and self._last_cmd == (0.0, 0.0, 0.0)
         ):
+            # Wait for the upstream stop to propagate before accepting motion;
+            # a fresh nonzero command may still reflect its pre-E-stop state.
             self._await_fresh_cmd_after_estop = False
         return True
 

@@ -84,6 +84,7 @@ class BehaviorManagerNode(Node):
         self.supervisor = BehaviorSupervisor(cfg)
         self._last_logged_state: Optional[int] = None
         self._last_logged_id: Optional[int] = None
+        self._last_safety_estop = False
 
         qos_perception = QoSProfile(
             reliability=ReliabilityPolicy.RELIABLE,
@@ -291,6 +292,9 @@ class BehaviorManagerNode(Node):
             ),
             now,
         )
+        if self._last_safety_estop != bool(msg.estop_active):
+            self._last_safety_estop = bool(msg.estop_active)
+            self._on_timer()
 
     def _on_odom(self, msg: Odometry) -> None:
         now = self._now_sec()

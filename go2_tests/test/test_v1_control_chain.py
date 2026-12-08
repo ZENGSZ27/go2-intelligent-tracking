@@ -145,8 +145,13 @@ def test_v1_control_chain_operator_loss_obstacle_and_watchdogs(tmp_path):
         wait_for(moving)
         call(estop, SafetyEstop.Request(engage=True, reason='V1 ROS acceptance'))
         wait_for(lambda: safety[-1].estop_active and zero())
+        release_index = len(commands)
         call(estop, SafetyEstop.Request(engage=False, reason='release'))
         wait_for(lambda: states[-1].state == BehaviorState.STATE_IDLE and zero())
+        released_at = time.monotonic()
+        wait_for(lambda: time.monotonic() - released_at > 0.25)
+        assert all((message.linear.x, message.linear.y, message.angular.z) == (0.0, 0.0, 0.0)
+                   for message in commands[release_index:]), 'Motion pulse after E-stop release'
         set_mode('start')
         wait_for(moving)
 

@@ -204,6 +204,13 @@ def test_safety_supervisor_ros_watchdogs_estop_and_nan():
         assert latest_cmd[-1].linear.x == 0.0
         assert latest_status[-1].cmd_timeout is True
 
+        # A fresh zero acknowledges the upstream stop; only then may new motion resume.
+        assert _spin_until(
+            executor,
+            lambda: not latest_status[-1].cmd_timeout and latest_cmd[-1].linear.x == 0.0,
+            on_tick=lambda: (pub_clear_scan(), pub_cmd(0.0)),
+        )
+
         # Fresh command resumes + fusion fallback detection
         tgt = TargetState()
         tgt.tracking_status = TargetState.STATUS_TRACKING

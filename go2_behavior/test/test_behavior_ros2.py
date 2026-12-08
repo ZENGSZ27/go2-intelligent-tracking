@@ -10,6 +10,22 @@ from go2_interfaces.srv import SetTargetLock, SetTrackingMode
 from rosgraph_msgs.msg import Clock as ClockMessage
 
 
+def test_estop_state_is_published_at_receipt_without_waiting_for_timer():
+    from types import SimpleNamespace
+    rclpy.init()
+    node = BehaviorManagerNode(node_name='test_immediate_estop_state')
+    published = []
+    node._state_pub = SimpleNamespace(publish=published.append)
+    try:
+        node._on_safety_status(SafetyStatus(estop_active=True))
+        assert published and published[-1].state == BehaviorState.STATE_ESTOP
+        node._on_safety_status(SafetyStatus(estop_active=False, safe_to_move=True))
+        assert published[-1].state == BehaviorState.STATE_IDLE
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
 def test_behavior_heartbeat_continues_when_simulation_clock_is_slow():
     rclpy.init(args=['--ros-args', '-p', 'use_sim_time:=true',
                      '-r', '/clock:=/test_v1_slow_clock',

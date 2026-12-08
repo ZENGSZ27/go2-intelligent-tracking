@@ -19,6 +19,21 @@ def _make_cfg(**overrides) -> SafetyConfig:
     return cfg
 
 
+def test_estop_release_waits_for_zero_barrier_before_accepting_motion():
+    sup = SafetySupervisorLogic(_make_cfg(require_scan=False))
+    sup.on_command_received(1.0, 0.2, 0.0, 0.0)
+    sup.engage_estop('short pulse')
+    sup.release_estop(1.02)
+    sup.on_command_received(1.025, 0.2, 0.0, 0.0)
+    result = sup.evaluate(1.03, 0.02, 0.0, False, ScanMetrics())
+    assert (result.vx, result.vy, result.wz) == (0.0, 0.0, 0.0)
+    assert sup.await_fresh_cmd_after_estop
+    sup.on_command_received(1.04, 0.0, 0.0, 0.0)
+    assert not sup.await_fresh_cmd_after_estop
+    sup.on_command_received(1.05, 0.1, 0.0, 0.0)
+    assert sup.evaluate(1.06, 0.02, 0.0, False, ScanMetrics()).vx > 0.0
+
+
 def test_minimum_valid_scan_range_remains_an_obstacle():
     metrics = compute_scan_metrics([0.15], 0.0, 0.1, 0.15, 15.0, _make_cfg())
     assert metrics.front_min_m == 0.15
@@ -179,7 +194,8 @@ def test_estop_latch_and_release_requires_fresh_command():
     assert (dec_rel.vx, dec_rel.vy, dec_rel.wz) == (0.0, 0.0, 0.0)
     assert dec_rel.active_reason == 'AWAIT_FRESH_CMD_AFTER_ESTOP'
 
-    # Brand-new command after release unlocks motion
+    # Upstream must acknowledge its stop before a new motion command can resume.
+    sup.on_command_received(1.14, 0.0, 0.0, 0.0)
     sup.on_command_received(1.15, 0.28, 0.0, 0.0)
     dec_resumed = sup.evaluate(1.17, 0.5, 999.0, False, metrics)
     assert dec_resumed.estop_active is False
