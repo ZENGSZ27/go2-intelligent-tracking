@@ -41,6 +41,7 @@ def _launch_setup(context, *args, **kwargs):
         VALID_PERCEPTION_BACKENDS,
     )
     perception_device = LaunchConfiguration('perception_device').perform(context).strip()
+    enable_fall_detection = parse_bool(LaunchConfiguration('enable_fall_detection').perform(context))
     enable_camera = parse_bool(LaunchConfiguration('enable_camera').perform(context))
     camera_mode = LaunchConfiguration('camera_capture_mode').perform(context).strip()
     enable_gesture = parse_bool(LaunchConfiguration('enable_gesture').perform(context))
@@ -104,10 +105,22 @@ def _launch_setup(context, *args, **kwargs):
             use_sim_time=use_sim_time,
             perception_backend=perception_backend,
             perception_device=perception_device,
+            enable_fall_detection=enable_fall_detection,
+            fall_model_path=LaunchConfiguration('fall_model_path').perform(context),
+            fall_imgsz=LaunchConfiguration('fall_imgsz').perform(context),
             publish_debug_image=publish_debug,
             auto_lock_on_start=auto_lock,
         )
     )
+
+    fall_horn_audio_id = LaunchConfiguration('fall_horn_audio_id').perform(context).strip()
+    if enable_fall_detection and (fall_horn_audio_id or dry_run):
+        actions.append(Node(
+            package='go2_driver',
+            executable='go2_fall_horn_node',
+            output='screen',
+            parameters=[{'audio_id': fall_horn_audio_id, 'dry_run': dry_run}],
+        ))
 
     # 4. Local avoidance planner with physical Go2 EDU envelope overrides
     actions.append(
@@ -252,6 +265,16 @@ def generate_launch_description():
             description='Visual detector backend: pytorch | onnx | mock',
         ),
         DeclareLaunchArgument('perception_device', default_value='cuda:0', description='Detector device'),
+        DeclareLaunchArgument('enable_fall_detection', default_value='false', description='Enable YOLO pose fall alerts'),
+        DeclareLaunchArgument(
+            'fall_model_path', default_value='~/go2_tracking_assets/yolov8n-pose.pt',
+            description='Path to YOLOv8n-Pose weights',
+        ),
+        DeclareLaunchArgument('fall_imgsz', default_value='640', description='YOLO pose inference size'),
+        DeclareLaunchArgument(
+            'fall_horn_audio_id', default_value='',
+            description='Go2 AudioHub recording UUID for the fall horn. Empty disables physical playback.',
+        ),
         DeclareLaunchArgument('enable_camera', default_value='true', description='Launch camera driver node'),
         DeclareLaunchArgument(
             'camera_capture_mode',

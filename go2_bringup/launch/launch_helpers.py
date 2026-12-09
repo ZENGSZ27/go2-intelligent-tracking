@@ -117,6 +117,9 @@ def build_core_perception_fusion_behavior(
     publish_debug_image: bool,
     auto_lock_on_start: bool,
     perception_imgsz: str = '',
+    enable_fall_detection: bool = False,
+    fall_model_path: str = '~/go2_tracking_assets/yolov8n-pose.pt',
+    fall_imgsz: str = '640',
 ) -> List:
     sim_time_str = bool_str(use_sim_time)
     model_path = resolve_perception_model_path(perception_backend)
@@ -130,6 +133,9 @@ def build_core_perception_fusion_behavior(
                 'model_path': model_path,
                 'device': perception_device,
                 'imgsz': perception_imgsz,
+                'enable_fall_detection': bool_str(enable_fall_detection),
+                'fall_model_path': fall_model_path,
+                'fall_imgsz': fall_imgsz,
                 'publish_debug_image': bool_str(publish_debug_image),
             },
         ),

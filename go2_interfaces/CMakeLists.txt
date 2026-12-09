@@ -14,6 +14,7 @@ set(msg_files
   "msg/TargetState.msg"
   "msg/TargetArray.msg"
   "msg/GestureCommand.msg"
+  "msg/FallAlert.msg"
   "msg/BehaviorState.msg"
   "msg/SafetyStatus.msg"
   "msg/SystemMetrics.msg"

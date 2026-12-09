@@ -3,8 +3,10 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def _launch_detector(context):
@@ -71,5 +73,23 @@ def generate_launch_description():
             default_value='true',
             description='Whether to publish /perception/debug_image overlay',
         ),
+        DeclareLaunchArgument('enable_fall_detection', default_value='false', description='Enable YOLO pose fall alerts'),
+        DeclareLaunchArgument(
+            'fall_model_path', default_value='~/go2_tracking_assets/yolov8n-pose.pt',
+            description='Path to YOLOv8n-Pose weights',
+        ),
+        DeclareLaunchArgument('fall_imgsz', default_value='640', description='YOLO pose inference size'),
         OpaqueFunction(function=_launch_detector),
+        Node(
+            package='go2_perception',
+            executable='yolo_fall_node',
+            output='screen',
+            condition=IfCondition(LaunchConfiguration('enable_fall_detection')),
+            parameters=[{
+                'model_path': ParameterValue(LaunchConfiguration('fall_model_path'), value_type=str),
+                'device': ParameterValue(LaunchConfiguration('device'), value_type=str),
+                'imgsz': ParameterValue(LaunchConfiguration('fall_imgsz'), value_type=int),
+                'use_sim_time': LaunchConfiguration('use_sim_time'),
+            }],
+        ),
     ])

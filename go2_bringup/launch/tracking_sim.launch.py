@@ -87,6 +87,9 @@ def _launch_setup(context, *args, **kwargs):
             use_sim_time=use_sim_time,
             perception_backend=perception_backend,
             perception_device=perception_device,
+            enable_fall_detection=parse_bool(LaunchConfiguration('enable_fall_detection').perform(context)),
+            fall_model_path=LaunchConfiguration('fall_model_path').perform(context),
+            fall_imgsz=LaunchConfiguration('fall_imgsz').perform(context),
             publish_debug_image=publish_debug,
             auto_lock_on_start=auto_lock,
             perception_imgsz=perception_imgsz,
@@ -225,6 +228,12 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument('use_sim_time', default_value='true', description='Use Gazebo /clock'),
         DeclareLaunchArgument('perception_device', default_value='cuda:0', description='Detector device'),
+        DeclareLaunchArgument('enable_fall_detection', default_value='false', description='Enable YOLO pose fall alerts'),
+        DeclareLaunchArgument(
+            'fall_model_path', default_value='~/go2_tracking_assets/yolov8n-pose.pt',
+            description='Path to YOLOv8n-Pose weights',
+        ),
+        DeclareLaunchArgument('fall_imgsz', default_value='640', description='YOLO pose inference size'),
         DeclareLaunchArgument(
             'perception_imgsz',
             default_value='',

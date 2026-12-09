@@ -26,6 +26,7 @@ try:
     from sensor_msgs.msg import Image, LaserScan, PointCloud2
     from go2_interfaces.msg import (
         BehaviorState,
+        FallAlert,
         GestureCommand,
         SafetyStatus,
         SystemMetrics,
@@ -179,6 +180,7 @@ if ROS2_AVAILABLE:
             self.create_subscription(Odometry, '/odom', self._on_odom, reliable_qos)
             self.create_subscription(TargetArray, '/perception/detections', self._on_detections, control_qos)
             self.create_subscription(TargetState, '/perception/target', self._on_target, control_qos)
+            self.create_subscription(FallAlert, '/perception/fall_alert', self._on_fall_alert, control_qos)
             self.create_subscription(GestureCommand, '/perception/gesture', self._on_gesture, control_qos)
             self.create_subscription(Twist, '/control/cmd_vel', self._on_control_cmd_vel, control_qos)
             self.create_subscription(Twist, '/cmd_vel', self._on_cmd_vel, control_qos)
@@ -260,6 +262,9 @@ if ROS2_AVAILABLE:
                 msg_stamp_sec=_stamp_to_sec(msg.header.stamp),
                 receive_time_sec=self._now_ros_sec(),
             )
+
+        def _on_fall_alert(self, msg: FallAlert) -> None:
+            self.store.add_log('warn', 'fall', f'Suspected human fall (track {msg.track_id})')
 
         def _on_gesture(self, msg: GestureCommand) -> None:
             self.store.update_gesture({

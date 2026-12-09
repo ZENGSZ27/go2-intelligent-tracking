@@ -285,3 +285,33 @@ def test_all_bringup_launches_resolve_packages_and_executables(launch_name, over
         assert arg_defaults['allow_hardware_tx'] == 'false'
         assert arg_defaults['use_sim_time'] == 'false'
         assert arg_defaults['net_iface'] == 'eth0'
+
+
+@pytest.mark.parametrize(
+    'launch_name, enable, audio_id, dry_run, expected',
+    [
+        ('tracking_sim.launch.py', False, '', False, set()),
+        ('tracking_sim.launch.py', True, '', False, {'yolo_fall_node'}),
+        ('tracking_real.launch.py', False, 'test-recording', False, set()),
+        ('tracking_real.launch.py', True, '', False, {'yolo_fall_node'}),
+        ('tracking_real.launch.py', True, 'test-recording', False, {'yolo_fall_node', 'go2_fall_horn_node'}),
+        ('tracking_real.launch.py', True, '', True, {'yolo_fall_node', 'go2_fall_horn_node'}),
+    ],
+)
+def test_fall_detection_and_horn_launch(launch_name, enable, audio_id, dry_run, expected):
+    launch_path = os.path.join(get_package_share_directory('go2_bringup'), 'launch', launch_name)
+    overrides = {
+        'enable_fall_detection': str(enable).lower(),
+        'enable_dashboard': 'false',
+        'perception_backend': 'mock',
+        'perception_device': 'cpu',
+    }
+    if launch_name == 'tracking_real.launch.py':
+        overrides['fall_horn_audio_id'] = audio_id
+        overrides['dry_run'] = str(dry_run).lower()
+    (nodes, _), _ = _evaluate_launch(launch_path, overrides)
+    fall_nodes = {'yolo_fall_node', 'go2_fall_horn_node'}
+    assert {exe for _, exe in nodes} & fall_nodes == expected
+    for pkg, exe in nodes:
+        if exe in expected:
+            _assert_executable_exists(pkg, exe)

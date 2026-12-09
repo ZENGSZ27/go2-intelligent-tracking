@@ -23,6 +23,7 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'yolo_fall_node = go2_perception.yolo_fall_node:main',
             'yolo_bytetrack_node = go2_perception.yolo_bytetrack_node:main',
         ],
     },

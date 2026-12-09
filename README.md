@@ -93,6 +93,54 @@ bash go2_intelligent_tracking/go2_tests/scripts/run_all_unit_tests.sh
 bash go2_intelligent_tracking/go2_tests/scripts/run_e2e_benchmarks.sh --scenario all
 ```
 
+### 3.5 Human Fall Detection and Go2 Speaker
+
+With the project's Ultralytics environment active, download the pretrained pose weights once:
+
+```bash
+mkdir -p ~/go2_tracking_assets
+(cd ~/go2_tracking_assets && python -c "from ultralytics import YOLO; YOLO('yolov8n-pose.pt')")
+```
+
+Add `enable_fall_detection:=true` to `tracking_sim.launch.py` or `tracking_real.launch.py`.
+Use `perception_device:=cpu` for a CPU-only host and `fall_model_path:=/path/to/weights.pt`
+for an alternate local pose checkpoint. The pose node defaults to a 640-pixel inference size.
+Set `fall_imgsz` to a multiple of 32 to tune CPU load and distant-person detection.
+The node publishes `/perception/fall_alert` and the
+dashboard records a warning after a tracked person drops quickly from upright and remains
+horizontal for about 0.65 seconds. If the person is already horizontal on the first valid
+observation, the node also alerts after 3 seconds of horizontal posture with little shoulder
+or hip movement. Both rules need multiple valid frames and tolerate gaps of up to 0.85 seconds.
+A new tracking ID can inherit the previous state when the position and pose overlap and the
+match is unambiguous. Longer gaps or a conflicting pose restart confirmation. Overlapping tracks
+with nearly identical shoulder and hip locations share a single horn request. The same alert
+and horn serve both cases, and standing back up rearms detection. Someone lying down to rest
+can also trigger the second rule. Camera motion, occlusion, and falls toward the camera can
+affect detection. Validate with footage
+from the mounted camera before choosing detection thresholds for deployment.
+
+For the Go2 EDU speaker, import [fall_horn.wav](go2_driver/assets/fall_horn.wav) into the
+robot's audio library using the Unitree Go audio player. Select its non-looping playback mode.
+Use the recording's AudioHub `unique_id` for `fall_horn_audio_id`. To find it over the
+robot's DDS network, echo `/api/audiohub/response` with type `unitree_api/msg/Response`
+in one terminal, then query the recording list from another terminal:
+
+```bash
+ros2 topic pub --once /api/audiohub/request unitree_api/msg/Request \
+  "{header: {identity: {id: 1, api_id: 1001}}, parameter: '{}'}"
+```
+
+```bash
+source scripts/env.sh real
+ros2 launch go2_bringup tracking_real.launch.py \
+  net_iface:=eth0 enable_fall_detection:=true fall_horn_audio_id:=RECORDING_UUID
+```
+
+A configured recording enables physical playback separately from the motion interlock.
+Without a recording ID, fall detection still posts its alert. With `dry_run:=true`,
+real bringup logs the horn trigger without sending a request to the robot. On real
+hardware the horn node logs AudioHub acknowledgements, rejections, and timeouts.
+
 ---
 
 ## 4. Safety Invariants & Defaults
