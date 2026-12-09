@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 import os
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Protocol, Sequence, Tuple
 
 import numpy as np
 
@@ -20,12 +20,35 @@ from go2_perception.geometry import (
     clamp_bbox,
     intrinsics_from_defaults,
 )
+from go2_perception.identity_motion_guard import MotionIdentityGuard, MotionLimits, MotionVerdict, RayObservation
+from go2_perception.reacquisition_corridor import ReacquisitionCorridor
 from go2_perception.reid_extractor import ReIDConfig, ReIDExtractor, ReIDGallery
 
 try:
     import cv2  # type: ignore
 except ImportError:  # pragma: no cover
     cv2 = None
+
+
+def _ambiguous_person_boxes(a, b) -> bool:
+    """Ambiguous seed if most of the smaller detection is shared.
+
+    Hands and shoulders of distinct neighboring people may overlap. Intersection
+    over the smaller area (rather than IoU alone) also catches one box nested
+    entirely inside another, even when the full-body and torso crops differ in size.
+    """
+    intersection = max(0., min(a[2], b[2]) - max(a[0], b[0])) * max(
+        0., min(a[3], b[3]) - max(a[1], b[1]))
+    smaller = min((a[2]-a[0])*(a[3]-a[1]), (b[2]-b[0])*(b[3]-b[1]))
+    return smaller <= 0. or intersection >= .5 * smaller
+
+
+class MotionContext(Protocol):
+    now_ns: int
+    limits: MotionLimits
+
+    def observation_for_bbox(self, bbox: Tuple[float, float, float, float],
+                             bearing: float) -> Optional[RayObservation]: ...
 
 
 @dataclass
@@ -522,8 +545,27 @@ class PerceptionPipeline:
             normalize_class_name(c) for c in cfg.target_classes if normalize_class_name(c) not in ('', '*', 'all')
         }
         self._recent_tracks = {}
+        self._motion_guard = None
+        self._corridor = None
+        self._corridor_logger = logger
+        self._corridor_log_stamp = -1
+        self._motion_lock = None
+        self._motion_prelock = {}
+        self._motion_rejected_raw_ids = set()
+        self._motion_last_stamp = -1
         if cfg.warmup_on_start and self.backend.backend_name != 'mock':
             self.backend.warmup(cfg.default_width, cfg.default_height)
+
+    def reset_motion_lock(self) -> None:
+        """Explicit unlock between camera frames; never call on missing feedback."""
+        if self._corridor is not None:
+            self._corridor.reset()
+        if self._motion_guard is not None:
+            self._motion_guard.reset()
+            self._motion_lock = None
+            self._motion_prelock.clear()
+            self._motion_rejected_raw_ids.clear()
+            self.reid_gallery.set_locked_target(None)
 
     def process_frame(
         self,
@@ -531,6 +573,7 @@ class PerceptionPipeline:
         now_sec: float,
         intrinsics: Optional[CameraIntrinsics] = None,
         locked_target_id: Optional[int] = None,
+        motion_context: Optional[MotionContext] = None,
     ) -> List[TargetRecord]:
         """Run detection, ByteTrack, class/conf filtering, ReID, and bearing calculation."""
         if frame_bgr is None or frame_bgr.ndim != 3:
@@ -569,7 +612,112 @@ class PerceptionPipeline:
             ))
 
         self.reid_gallery.set_locked_target(locked_target_id)
-        reid_outputs = self.reid_gallery.update(frame_bgr, filtered, now_sec)
+        if motion_context is not None and self._motion_guard is None:
+            if not (self.cfg.reid.enabled and self.cfg.reid.remap_ids and self.cfg.reid.strict_locked_identity):
+                raise ValueError("Motion identity guard requires enabled, strict canonical ReID")
+            self._motion_guard = MotionIdentityGuard(motion_context.limits)
+        guard = self._motion_guard if motion_context is not None else None
+        if guard is None:
+            reid_outputs = self.reid_gallery.update(frame_bgr, filtered, now_sec)
+        else:
+            lock = locked_target_id if locked_target_id and locked_target_id > 0 else None
+            obs = [
+                motion_context.observation_for_bbox(
+                    det.bbox, bbox_to_bearing(.5 * (det.bbox[0] + det.bbox[2]), cam))
+                if motion_context is not None else None for det in filtered
+            ]
+            # All boxes refer to ONE camera exposure. Reject a replayed, reordered,
+            # mixed-stamp or future sample; a bad clock must not advance the watermark.
+            stamps = {o.stamp_ns for o in obs if o is not None}
+            stamp = next(iter(stamps)) if len(stamps) == 1 else None
+            if stamp is not None and self._motion_last_stamp < stamp <= motion_context.now_ns:
+                self._motion_last_stamp = stamp
+            else:
+                obs = [None] * len(obs)
+            corridor = None
+            if getattr(motion_context, 'lidar_corroboration_enabled', False):
+                if self._corridor is None:
+                    self._corridor = ReacquisitionCorridor(motion_context.limits)
+                corridor = self._corridor
+            if lock != self._motion_lock:
+                if corridor is not None:
+                    corridor.reset()
+                self._motion_rejected_raw_ids.clear()
+                guard.reset()
+                seed = self._motion_prelock.get(lock)
+                if seed is not None and motion_context is not None:
+                    guard.confirm(seed, now_ns=motion_context.now_ns)
+                self._motion_lock = lock
+            # Only an explicit selection from the previous unlocked frame may seed
+            # an anchor. Reappearance, raw ID reuse, and plausible geometry cannot.
+            eligible = None
+            shadow_visual = []
+            if lock is not None:
+                eligible = []
+                for det, measurement in zip(filtered, obs):
+                    verdict = guard.assess(measurement, now_ns=motion_context.now_ns)
+                    if verdict is MotionVerdict.INCOMPATIBLE:
+                        self._motion_rejected_raw_ids.add(det.track_id)
+                    if corridor is not None:
+                        shadow_visual.append((verdict.value, det.track_id in self._motion_rejected_raw_ids))
+                    eligible.append(verdict is MotionVerdict.COMPATIBLE
+                                    and det.track_id not in self._motion_rejected_raw_ids)
+            if corridor is not None and lock is not None:
+                frame_ns = getattr(motion_context, 'stamp_ns', None)
+                observe_lidar = getattr(motion_context, 'lidar_observation_for_bbox', None)
+                depth = [
+                    observe_lidar(det.bbox, bbox_to_bearing(.5*(det.bbox[0]+det.bbox[2]), cam))
+                    if current is not None and callable(observe_lidar) else None
+                    for det, current in zip(filtered, obs)
+                ]
+                cloud_ns = getattr(motion_context, 'lidar_stamp_ns', None)
+                now_ns = motion_context.now_ns
+                corridor.observe_raw_exposure(frame_ns, now_ns, {det.track_id for det in tracked},
+                                              self._motion_rejected_raw_ids,
+                                              {det.track_id for det, (v, _) in zip(filtered, shadow_visual)
+                                               if v == MotionVerdict.INCOMPATIBLE.value})
+                eligible = corridor.gate(frame_ns, now_ns, cloud_ns,
+                                         [det.track_id for det in filtered], depth, eligible, visual=shadow_visual)
+            reid_outputs = self.reid_gallery.update(frame_bgr, filtered, now_sec,
+                                                    locked_eligible=eligible)
+            if corridor is not None and lock is not None:
+                matches = [i for i, item in enumerate(reid_outputs) if item.target_id == lock]
+                matched = len(matches) == 1
+                if corridor.shadow_stamp == frame_ns and corridor.shadow_last:
+                    # Raw IDs do not necessarily equal emitted canonical IDs. Keep
+                    # the final gallery output visible without inferring its veto reason.
+                    by_raw = {item.raw_track_id: item for item in reid_outputs}
+                    for row in corridor.shadow_last:
+                        emitted = by_raw.get(row["raw"])
+                        if emitted is not None:
+                            row.update(canonical=emitted.target_id,
+                                       similarity=round(float(emitted.reid_similarity), 3))
+                if matched and reid_outputs[matches[0]].raw_track_id in corridor.epoch_verified:
+                    # Only the gallery's final strict appearance winner can retire an
+                    # old generation quarantine, never the tentative geometry pass.
+                    self._motion_rejected_raw_ids.discard(reid_outputs[matches[0]].raw_track_id)
+                    corridor.counts["gallery_confirmed_new_raw_epoch"] += 1
+                corridor.finish(frame_ns, now_ns, cloud_ns, matched, depth[matches[0]] if matched else None)
+                if (self._corridor_logger is not None and isinstance(frame_ns, int)
+                        and (self._corridor_log_stamp < 0 or frame_ns-self._corridor_log_stamp >= 1000000000)):
+                    self._corridor_log_stamp = frame_ns
+                    self._corridor_logger.info(f"ReID depth corridor lock={lock} {corridor.diagnostics()}")
+            self._motion_prelock.clear()
+            counts = {}
+            for item in reid_outputs:
+                counts[item.target_id] = counts.get(item.target_id, 0) + 1
+            for item, measurement in zip(reid_outputs, obs):
+                if (measurement is None or counts[item.target_id] != 1
+                        or item.confidence < max(self.cfg.conf_thresh, self.cfg.reid.min_update_confidence)):
+                    continue
+                if lock is None:
+                    if (item.class_name == 'person' and item.confidence >= .55
+                            and not any(other is not item and other.class_name == item.class_name
+                                        and _ambiguous_person_boxes(item.bbox, other.bbox)
+                                        for other in reid_outputs)):
+                        self._motion_prelock[item.target_id] = measurement
+                elif item.target_id == lock:
+                    guard.confirm(measurement, now_ns=motion_context.now_ns)
 
         records: List[TargetRecord] = []
         for item in reid_outputs:

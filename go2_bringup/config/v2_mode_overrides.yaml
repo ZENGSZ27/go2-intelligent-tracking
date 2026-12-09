@@ -1,0 +1,30 @@
+# Selected by tracking_sim only for planner_mode=v2_dwa. V1 and V3 use base files.
+tracking_controller_node:
+  ros__parameters:
+    d_ref: 1.60
+    search_angular_vel: 0.20
+
+yolo_bytetrack_node:
+  ros__parameters:
+    reid_strict_locked_identity: true
+    reid_motion_guard_enabled: true
+    reid_motion_lidar_corroboration_enabled: true
+    # Slow cooperative simulation pilot, not a real-world pedestrian bound.
+    reid_motion_max_target_speed_mps: 0.65
+    reid_locked_identity_threshold: 0.84
+
+behavior_manager_node:
+  ros__parameters:
+    strict_v2_recovery: true
+    v2_recovery_timeout_sec: 5.0
+
+local_planner_node:
+  ros__parameters:
+    strict_v2_safety: true
+    strict_v2_barrier_hold_enabled: true
+    hard_clearance_m: 0.15
+    require_behavior_active: true
+    robot_front_circle_x: 0.20
+    robot_rear_circle_x: -0.20
+    robot_circle_radius: 0.43
+    sim_dt_sec: 0.10

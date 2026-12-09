@@ -112,6 +112,8 @@ struct PlannerConfig {
   double robot_front_circle_x{0.16};
   double robot_rear_circle_x{-0.16};
   double robot_circle_radius{0.30};
+  bool strict_v2_safety{false};
+  double hard_clearance_m{0.15};
   double dynamic_safety_margin_m{0.23};
   double soft_clearance_m{0.34};
   double clearance_cap_m{0.85};
@@ -299,7 +301,8 @@ class DwaLocalPlanner {
 
     // Pure angular command (e.g. searching or bearing alignment in place),
     // bypassed if a dynamic or close obstacle threatens the stationary/rotating robot.
-    if (trans_spd < 1e-3 && !prox_threat) {
+    if (trans_spd < 1e-3 && !prox_threat &&
+        !(mode == PlannerMode::V2_DWA && cfg_.strict_v2_safety)) {
       if (scan_metrics.omni_min_m < cfg_.omni_stop_distance_m) {
         out.cmd = Twist2D{};
         out.blocked = true;
@@ -422,13 +425,15 @@ class DwaLocalPlanner {
     const bool check_target_soft = target.has_target && target.distance_valid;
     const double tgt_dist = check_target_soft ? std::hypot(target.x, target.y) : 0.0;
 
-    for (int k = 1; k <= steps; ++k) {
-      const double c = std::cos(p.theta);
-      const double s = std::sin(p.theta);
-      p.x += (eff.vx * c - eff.vy * s) * dt;
-      p.y += (eff.vx * s + eff.vy * c) * dt;
-      p.theta = detail::wrapAngle(p.theta + eff.wz * dt);
-      eval.poses.push_back(p);
+    for (int k = cfg_.strict_v2_safety ? 0 : 1; k <= steps; ++k) {
+      if (k > 0) {
+        const double c = std::cos(p.theta);
+        const double s = std::sin(p.theta);
+        p.x += (eff.vx * c - eff.vy * s) * dt;
+        p.y += (eff.vx * s + eff.vy * c) * dt;
+        p.theta = detail::wrapAngle(p.theta + eff.wz * dt);
+        eval.poses.push_back(p);
+      }
 
       const double cn = std::cos(p.theta);
       const double sn = std::sin(p.theta);
@@ -447,7 +452,8 @@ class DwaLocalPlanner {
         eval.min_phys_clr = std::min(eval.min_phys_clr, clr);
         eval.min_static_phys_clr = std::min(eval.min_static_phys_clr, clr);
         step_phys_clr = std::min(step_phys_clr, clr);
-        if (!escape_mode && eval.min_hard_clr <= 0.0) {
+        if ((cfg_.strict_v2_safety && clr < cfg_.hard_clearance_m) ||
+            (!escape_mode && eval.min_hard_clr <= 0.0)) {
           eval.feasible = false;
           return eval;
         }
@@ -480,9 +486,12 @@ class DwaLocalPlanner {
         const double d1 = std::hypot(mx - fcx, my - fcy);
         const double d2 = std::hypot(mx - rcx, my - rcy);
         const double min_d = std::min(d1, d2);
-        const double eff_mob_r = std::max(0.24, mob.radius * 0.72);
+        const double eff_mob_r = cfg_.strict_v2_safety
+                                     ? std::max(0.24, mob.radius)
+                                     : std::max(0.24, mob.radius * 0.72);
         const double phys_r =
-            std::min(cfg_.robot_circle_radius, 0.24) + eff_mob_r;
+            (cfg_.strict_v2_safety ? cfg_.robot_circle_radius
+                                   : std::min(cfg_.robot_circle_radius, 0.24)) + eff_mob_r;
         const double phys_clr = min_d - phys_r;
         const double clr = min_d - (phys_r + dyn_buf);
         const double min_d0 = std::min(
@@ -499,13 +508,14 @@ class DwaLocalPlanner {
         step_soft_clr = std::min(step_soft_clr,
                                  phys_clr - 0.10 * std::min(1.0, t_k / 0.55));
         step_phys_clr = std::min(step_phys_clr, phys_clr);
-        if (!escape_mode && !opening_early && eval.min_hard_clr <= 0.0) {
+        if ((cfg_.strict_v2_safety && phys_clr < cfg_.hard_clearance_m) ||
+            (!escape_mode && !opening_early && eval.min_hard_clr <= 0.0)) {
           eval.feasible = false;
           return eval;
         }
       }
 
-      if (k == 1) {
+      if (k == (cfg_.strict_v2_safety ? 0 : 1)) {
         eval.start_soft_clr = step_soft_clr;
         eval.start_phys_clr = step_phys_clr;
       }
@@ -838,6 +848,7 @@ class DwaLocalPlanner {
             for (double wz : esc_wz) {
               const Twist2D cand{vx, vy, wz};
               const RolloutEval eval = rolloutCandidate(cand, static_obs, dyn_obs, target, true);
+              if (cfg_.strict_v2_safety && !eval.feasible) continue;
               const double min_p =
                   std::isfinite(eval.min_phys_clr) ? eval.min_phys_clr : scan_metrics.omni_min_m;
               const double min_sp =

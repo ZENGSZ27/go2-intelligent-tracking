@@ -1,0 +1,5 @@
+# V2 evidence needs clock resolution finer than the 50 Hz actual-pose stream.
+# The original V1 launch retains its existing Gazebo clock settings.
+gazebo:
+  ros__parameters:
+    publish_rate: 100.0

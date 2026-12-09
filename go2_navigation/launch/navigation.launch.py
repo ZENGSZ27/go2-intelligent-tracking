@@ -14,6 +14,12 @@ def _launch_setup(context, *args, **kwargs):
     use_sim_time_str = LaunchConfiguration('use_sim_time').perform(context).strip().lower()
     use_sim_time = use_sim_time_str == 'true'
     params_file = LaunchConfiguration('params_file').perform(context).strip()
+    parameters = [params_file]
+    overrides = LaunchConfiguration('overrides_file').perform(context).strip()
+    if overrides:
+        if not os.path.isfile(overrides):
+            raise RuntimeError(f'Navigation overrides file does not exist: {overrides}')
+        parameters.append(overrides)
 
     actions = [
         Node(
@@ -22,7 +28,7 @@ def _launch_setup(context, *args, **kwargs):
             name='local_planner_node',
             output='screen',
             parameters=[
-                params_file,
+                *parameters,
                 {
                     'use_sim_time': use_sim_time,
                     'planner_mode': planner_mode,
@@ -68,5 +74,6 @@ def generate_launch_description():
             default_value=default_params,
             description='Path to local_planner_params.yaml',
         ),
+        DeclareLaunchArgument('overrides_file', default_value=''),
         OpaqueFunction(function=_launch_setup),
     ])

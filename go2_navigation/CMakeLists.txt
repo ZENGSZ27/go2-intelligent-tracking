@@ -12,10 +12,13 @@ find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(go2_interfaces REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
 
 add_executable(local_planner_node
   src/local_planner_node.cpp
 )
+target_compile_features(local_planner_node PRIVATE cxx_std_17)
 target_include_directories(local_planner_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
@@ -27,6 +30,8 @@ ament_target_dependencies(local_planner_node
   sensor_msgs
   std_msgs
   go2_interfaces
+  tf2
+  tf2_ros
 )
 
 install(TARGETS
@@ -53,6 +58,16 @@ if(BUILD_TESTING)
   ament_add_gtest(test_go2_navigation test/test_go2_navigation.cpp)
   target_include_directories(test_go2_navigation PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  )
+
+  ament_add_gtest(test_sealed_corridor test/test_sealed_corridor.cpp)
+  target_include_directories(test_sealed_corridor PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+  )
+
+  ament_add_gtest(test_barrier_cloud_witness test/test_barrier_cloud_witness.cpp)
+  target_include_directories(test_barrier_cloud_witness PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
   )
 
   find_package(ament_cmake_pytest REQUIRED)

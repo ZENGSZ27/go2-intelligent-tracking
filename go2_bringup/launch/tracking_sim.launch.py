@@ -54,6 +54,9 @@ def _launch_setup(context, *args, **kwargs):
     dashboard_port = LaunchConfiguration('dashboard_port').perform(context).strip()
     odom_noise = parse_bool(LaunchConfiguration('odom_noise_enabled').perform(context))
     target_speed = LaunchConfiguration('target_speed_mps').perform(context).strip()
+    v2_overrides = (os.path.join(get_package_share_directory('go2_bringup'),
+                                'config', 'v2_mode_overrides.yaml')
+                    if planner_mode == 'v2_dwa' else '')
 
     sim_time_str = bool_str(use_sim_time)
 
@@ -72,6 +75,8 @@ def _launch_setup(context, *args, **kwargs):
                 'odom_noise_enabled': bool_str(odom_noise),
                 'target_speed_mps': target_speed,
                 'accept_cmd_vel_fallback': 'true',
+                'enable_target_actor': LaunchConfiguration('enable_target_actor').perform(context),
+                'gazebo_params_file': LaunchConfiguration('gazebo_params_file').perform(context),
             },
         ),
     ]
@@ -89,6 +94,8 @@ def _launch_setup(context, *args, **kwargs):
             fusion_overrides_file=(os.path.join(
                 get_package_share_directory('go2_fusion'), 'config',
                 'fusion_kinematic_overrides.yaml') if sim_mode == 'kinematic' else ''),
+            behavior_overrides_file=v2_overrides,
+            perception_overrides_file=v2_overrides,
         )
     )
 
@@ -99,6 +106,7 @@ def _launch_setup(context, *args, **kwargs):
             'navigation.launch.py',
             {
                 'planner_mode': planner_mode,
+                'overrides_file': v2_overrides,
                 'use_sim_time': sim_time_str,
             },
         )
@@ -112,6 +120,7 @@ def _launch_setup(context, *args, **kwargs):
             {
                 'use_sim_time': sim_time_str,
                 'allow_direct_tracking_bypass': 'false',
+                'overrides_file': v2_overrides,
             },
         )
     )
@@ -211,6 +220,8 @@ def generate_launch_description():
             description='Launch RViz2 tracking console (true|false)',
         ),
         DeclareLaunchArgument('use_sim_time', default_value='true', description='Use Gazebo /clock'),
+        DeclareLaunchArgument('enable_target_actor', default_value='true', description='Enable the legacy simulation actor'),
+        DeclareLaunchArgument('gazebo_params_file', default_value='', description='Optional Gazebo ROS parameters'),
         DeclareLaunchArgument('perception_device', default_value='cuda:0', description='Detector device'),
         DeclareLaunchArgument(
             'auto_lock_on_start',

@@ -2,9 +2,25 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+
+def _launch_setup(context):
+    params = [LaunchConfiguration('params_file')]
+    overrides = LaunchConfiguration('overrides_file').perform(context).strip()
+    if overrides:
+        if not os.path.isfile(overrides):
+            raise RuntimeError(f'Perception overrides file does not exist: {overrides}')
+        params.append(overrides)
+    return [Node(
+        package='go2_perception', executable='yolo_bytetrack_node', name='yolo_bytetrack_node',
+        output='screen', parameters=[*params, {
+            key: LaunchConfiguration(key) for key in (
+                'use_sim_time', 'backend', 'model_path', 'device', 'publish_debug_image',
+                'use_ultralytics_tracker', 'short_gap_reassociation_sec', 'enable_padded_redetection')
+        }])]
 
 
 def generate_launch_description():
@@ -45,23 +61,6 @@ def generate_launch_description():
         DeclareLaunchArgument('use_ultralytics_tracker', default_value='true'),
         DeclareLaunchArgument('short_gap_reassociation_sec', default_value='0.0'),
         DeclareLaunchArgument('enable_padded_redetection', default_value='false'),
-        Node(
-            package='go2_perception',
-            executable='yolo_bytetrack_node',
-            name='yolo_bytetrack_node',
-            output='screen',
-            parameters=[
-                LaunchConfiguration('params_file'),
-                {
-                    'use_sim_time': LaunchConfiguration('use_sim_time'),
-                    'backend': LaunchConfiguration('backend'),
-                    'model_path': LaunchConfiguration('model_path'),
-                    'device': LaunchConfiguration('device'),
-                    'publish_debug_image': LaunchConfiguration('publish_debug_image'),
-                    'use_ultralytics_tracker': LaunchConfiguration('use_ultralytics_tracker'),
-                    'short_gap_reassociation_sec': LaunchConfiguration('short_gap_reassociation_sec'),
-                    'enable_padded_redetection': LaunchConfiguration('enable_padded_redetection'),
-                },
-            ],
-        ),
+        DeclareLaunchArgument('overrides_file', default_value=''),
+        OpaqueFunction(function=_launch_setup),
     ])

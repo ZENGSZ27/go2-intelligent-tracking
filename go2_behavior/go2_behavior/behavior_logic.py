@@ -90,6 +90,8 @@ class BehaviorConfig:
     default_target_class: str = 'person'
     auto_lock_on_start: bool = False
     enable_target_recovery: bool = True
+    strict_v2_recovery: bool = False
+    v2_recovery_timeout_sec: float = 5.0
     v1_detection_grace_sec: float = 0.20
     detection_stale_sec: float = 0.50
     occlusion_enter_sec: float = 0.35
@@ -137,8 +139,14 @@ class BehaviorSupervisor:
         self.cfg = config or BehaviorConfig()
         if not 0.0 <= self.cfg.v1_detection_grace_sec <= 0.20:
             raise ValueError('v1_detection_grace_sec must be between 0 and 0.20 seconds')
+        if self.cfg.strict_v2_recovery and not (
+                math.isfinite(self.cfg.v2_recovery_timeout_sec)
+                and 0.0 < self.cfg.v2_recovery_timeout_sec <= 5.0):
+            raise ValueError('strict V2 recovery timeout must be finite and within (0, 5] seconds')
         self._steady_time = steady_time or time.monotonic
         self._v1_loss_since: Optional[float] = None
+        self._v2_loss_since: Optional[float] = None
+        self._v2_manual_lock_required = False
         self._kalman = KalmanTargetPredictor(
             process_noise_pos=self.cfg.kalman_process_noise_pos,
             process_noise_vel=self.cfg.kalman_process_noise_vel,
@@ -300,6 +308,18 @@ class BehaviorSupervisor:
                 if t.target_id == self._locked_target_id and t.tracking_status == STATUS_LOST:
                     self._explicit_lost_seen = True
                     break
+        if (self.cfg.enable_target_recovery and self.cfg.strict_v2_recovery
+                and self._locked_target_id >= 0):
+            current = select_target_by_id(self._detections, self._locked_target_id,
+                                          min_conf=self.cfg.reid.min_track_confidence)
+            if current is None and self._v2_loss_since is None:
+                self._v2_loss_since = self._steady_time()
+            elif current is not None and self._v2_loss_since is not None:
+                elapsed = self._steady_time() - self._v2_loss_since
+                if 0.0 <= elapsed < self.cfg.v2_recovery_timeout_sec:
+                    # A timely real observation ends this loss episode even
+                    # while the operator keeps the robot manually paused.
+                    self._v2_loss_since = None
         if (not self.cfg.enable_target_recovery and self._locked_target_id >= 0
                 and (self._state == STATE_TRACKING or self._v1_loss_since is not None)):
             current = select_target_by_id(self._detections, self._locked_target_id,
@@ -387,6 +407,7 @@ class BehaviorSupervisor:
             return (False, self._locked_target_id, 'Rejected: Fault active')
 
         candidates = self._get_fresh_candidates(now)
+
         desired_class = target_class.strip() or self.cfg.default_target_class
         matched: Optional[TargetRecord] = None
 
@@ -491,6 +512,9 @@ class BehaviorSupervisor:
             self._state_initialized = True
             self._state_enter_time = now
 
+        # The recovery budget also runs during manual pause and safety hold.
+        # The tree still applies ESTOP/FAULT priority after this clears a lock.
+        self._check_v2_recovery_deadline(now)
         self._bb.set('now', now)
         self._bb.set('matched_target', None)
         self._bb.set('predicted_target', None)
@@ -526,6 +550,10 @@ class BehaviorSupervisor:
             return (False, f'{source} rejected: E-Stop active')
         if self._fault_active:
             return (False, f'{source} rejected: Fault active')
+
+        self._check_v2_recovery_deadline(now)
+        if self._v2_manual_lock_required:
+            return (False, f'{source} rejected: recovery expired; explicitly lock a visible target')
 
         self._pending_pause = False
         self._pending_stop = False
@@ -629,7 +657,27 @@ class BehaviorSupervisor:
             self._transition(STATE_PAUSED, now, reason or 'Tracking paused')
         return NodeStatus.RUNNING
 
+    def _check_v2_recovery_deadline(self, now: float) -> bool:
+        if not (self.cfg.enable_target_recovery and self.cfg.strict_v2_recovery
+                and self._locked_target_id >= 0):
+            return False
+        candidates = self._get_fresh_candidates(now)
+        if (self._v2_loss_since is None and select_target_by_id(
+                candidates, self._locked_target_id,
+                min_conf=self.cfg.reid.min_track_confidence) is None):
+            self._v2_loss_since = self._steady_time()
+        if self._v2_loss_since is not None:
+            elapsed = self._steady_time() - self._v2_loss_since
+            if elapsed < 0.0 or elapsed >= self.cfg.v2_recovery_timeout_sec:
+                self._pending_reason = 'V2 recovery window expired; stopped, waiting for manual lock'
+                self._act_stop(now)
+                self._v2_manual_lock_required = True
+                return True
+        return False
+
     def _prepare_active_goal(self, now: float) -> bool:
+        if self._v2_manual_lock_required:
+            return False
         if self._state == STATE_ESTOP:
             self._auto_lock_armed = False
             self._auto_lock_pending = False
@@ -832,7 +880,7 @@ class BehaviorSupervisor:
 
         # V1 requires a visible detection: old fused data cannot resurrect a
         # person explicitly missing from the newest camera frame.
-        if not self.cfg.enable_target_recovery:
+        if not self.cfg.enable_target_recovery or self.cfg.strict_v2_recovery:
             return list(merged.values())
 
         for tid, fused in list(self._fused_by_id.items()):
@@ -855,7 +903,10 @@ class BehaviorSupervisor:
             self._record_co_observed_distractors(candidates, direct.target_id, now)
             return direct
 
-        if not self.cfg.enable_target_recovery:
+        if not self.cfg.enable_target_recovery or self.cfg.strict_v2_recovery:
+            # The perception gallery already remaps raw tracker IDs to the
+            # original canonical ID. A different canonical person's own
+            # gallery score is not evidence of the locked person's identity.
             return None
 
         missing_sec = max(0.0, now - self._last_seen_time)
@@ -904,6 +955,7 @@ class BehaviorSupervisor:
         candidates: Optional[List[TargetRecord]] = None,
     ) -> None:
         self._locked_target_id = int(target.target_id)
+        self._v2_manual_lock_required = False
         self._locked_class = target.class_name or self.cfg.default_target_class
         self._auto_lock_pending = False
         self._safety_hold_active = False
@@ -915,6 +967,7 @@ class BehaviorSupervisor:
 
     def _update_from_observation(self, target: TargetRecord, now: float) -> None:
         self._v1_loss_since = None
+        self._v2_loss_since = None
         self._locked_target_id = int(target.target_id)
         if target.class_name:
             self._locked_class = target.class_name
@@ -941,6 +994,7 @@ class BehaviorSupervisor:
 
     def _unlock_target(self) -> None:
         self._v1_loss_since = None
+        self._v2_loss_since = None
         self._locked_target_id = -1
         self._signature = None
         self._distractor_ids.clear()

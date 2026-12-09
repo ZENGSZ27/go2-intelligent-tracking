@@ -373,6 +373,66 @@ TEST(Go2NavigationTest, SanitizesNanAndInfCommandsSafely) {
   EXPECT_NEAR(out.cmd.vx, 0.0, 1e-9);
 }
 
+TEST(Go2NavigationTest, StrictV2BlockedCorridorDoesNotSqueezeBelowRequiredMargin) {
+  PlannerConfig cfg;
+  cfg.strict_v2_safety = true;
+  cfg.robot_front_circle_x = .20;
+  cfg.robot_rear_circle_x = -.20;
+  cfg.robot_circle_radius = .43;
+  cfg.vx_samples = 4;
+  DwaLocalPlanner planner(cfg);
+  std::vector<ObstaclePoint2D> walls;
+  for (double y = -.60; y <= .60; y += .04) {
+    walls.push_back({.91, y});
+    walls.push_back({-.91, y});
+  }
+  for (double x = -.91; x <= .91; x += .04) {
+    walls.push_back({x, .60});
+    walls.push_back({x, -.60});
+  }
+  ScanSectorMetrics scan;
+  scan.front_min_m = .91;
+  scan.rear_min_m = .91;
+  scan.left_min_m = scan.right_min_m = scan.omni_min_m = .60;
+  const auto out = planner.compute({.20, 0., 0.}, {}, walls, {}, scan,
+                                   {true, true, 2.5, 0., 0.}, PlannerMode::V2_DWA);
+  EXPECT_DOUBLE_EQ(out.cmd.vx, 0.);
+  EXPECT_DOUBLE_EQ(out.cmd.vy, 0.);
+  EXPECT_DOUBLE_EQ(out.cmd.wz, 0.);
+}
+
+TEST(Go2NavigationTest, StrictV2EscapeCannotSelectKnownPenetratingTrajectory) {
+  PlannerConfig cfg;
+  cfg.strict_v2_safety = true;
+  DwaLocalPlanner planner(cfg);
+  ScanSectorMetrics scan;
+  scan.front_min_m = scan.rear_min_m = scan.left_min_m = scan.right_min_m = .30;
+  scan.omni_min_m = .30;
+  const std::vector<ObstaclePoint2D> boxed = {{.35, 0.}, {-.35, 0.}, {0., .35}, {0., -.35}};
+  const auto out = planner.compute({.20, 0., 0.}, {}, boxed, {}, scan,
+                                   {true, true, 2.5, 0., 0.}, PlannerMode::V2_DWA);
+  EXPECT_TRUE(out.blocked);
+  EXPECT_DOUBLE_EQ(out.cmd.vx, 0.);
+  EXPECT_DOUBLE_EQ(out.cmd.vy, 0.);
+  EXPECT_DOUBLE_EQ(out.cmd.wz, 0.);
+}
+
+TEST(Go2NavigationTest, StrictV2SearchRotationMustCheckFullFootprint) {
+  PlannerConfig cfg;
+  cfg.strict_v2_safety = true;
+  cfg.robot_circle_radius = .43;
+  cfg.robot_front_circle_x = .20;
+  cfg.robot_rear_circle_x = -.20;
+  DwaLocalPlanner planner(cfg);
+  ScanSectorMetrics scan;
+  scan.front_min_m = scan.omni_min_m = .70;
+  const auto out = planner.compute({0., 0., .30}, {}, {{.70, 0.}}, {}, scan,
+                                   {false, false, 0., 0., 0.}, PlannerMode::V2_DWA);
+  EXPECT_DOUBLE_EQ(out.cmd.vx, 0.);
+  EXPECT_DOUBLE_EQ(out.cmd.vy, 0.);
+  EXPECT_DOUBLE_EQ(out.cmd.wz, 0.);
+}
+
 int main(int argc, char** argv) {
   testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

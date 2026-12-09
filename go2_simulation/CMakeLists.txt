@@ -13,6 +13,7 @@ find_package(nav_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(go2_interfaces REQUIRED)
 find_package(gazebo REQUIRED)
+find_package(gazebo_ros REQUIRED)
 
 include_directories(include)
 
@@ -20,6 +21,13 @@ add_library(go2_gazebo_monotonic_clock SHARED src/gazebo_monotonic_clock.cpp)
 target_include_directories(go2_gazebo_monotonic_clock SYSTEM PRIVATE ${GAZEBO_INCLUDE_DIRS})
 target_link_libraries(go2_gazebo_monotonic_clock gazebo_common)
 install(TARGETS go2_gazebo_monotonic_clock LIBRARY DESTINATION lib)
+
+add_library(go2_gazebo_v2_model_evidence SHARED src/gazebo_v2_model_evidence.cpp)
+target_compile_features(go2_gazebo_v2_model_evidence PRIVATE cxx_std_17)
+target_include_directories(go2_gazebo_v2_model_evidence SYSTEM PRIVATE ${GAZEBO_INCLUDE_DIRS})
+target_link_libraries(go2_gazebo_v2_model_evidence gazebo_physics gazebo_common)
+ament_target_dependencies(go2_gazebo_v2_model_evidence gazebo_ros rclcpp go2_interfaces geometry_msgs)
+install(TARGETS go2_gazebo_v2_model_evidence LIBRARY DESTINATION lib)
 
 add_executable(sim_motion_adapter
   src/sim_motion_adapter_node.cpp
@@ -42,6 +50,9 @@ install(TARGETS
 )
 
 ament_python_install_package(${PROJECT_NAME})
+
+install(PROGRAMS scripts/v2_scenario_controller.py
+  DESTINATION lib/${PROJECT_NAME} RENAME v2_scenario_controller)
 
 install(PROGRAMS
   scripts/sim_state_adapter.py

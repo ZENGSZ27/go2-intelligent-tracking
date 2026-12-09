@@ -1,5 +1,7 @@
 """ROS 2 YOLOv8n + ByteTrack + Appearance ReID perception node."""
 
+from collections import Counter, deque
+import math
 import os
 import threading
 import time
@@ -10,8 +12,11 @@ from go2_interfaces.msg import BehaviorState, TargetArray, TargetState
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
-from sensor_msgs.msg import CameraInfo, Image
+from sensor_msgs.msg import CameraInfo, Image, PointCloud2
 
+from go2_perception.frame_motion_context import (FrameMotionContext, OpticalTransform, MAX_CLOUD_BYTES,
+                                               MAX_CLOUD_POINTS, select_cloud, unpack_xyz, transform_xyz)
+from go2_perception.identity_motion_guard import MotionLimits
 from go2_perception.frame_buffer import LatestFrameBuffer, PerformanceTracker
 from go2_perception.geometry import CameraIntrinsics, intrinsics_from_camera_info
 from go2_perception.image_codec import bgr_to_ros_image, draw_debug_overlay, ros_image_to_bgr
@@ -45,6 +50,17 @@ class YoloByteTrackNode(Node):
         self._frame_buffer = LatestFrameBuffer()
         self._perf = PerformanceTracker(window_size=30)
         self._state_lock = threading.Lock()
+        self._lock_generation = 0
+        self._unlock_generation = 0
+        self._worker_unlock_generation = 0
+        self._last_behavior_ns = -1
+        self._clouds = deque(maxlen=4)
+        self._cloud_stats = Counter()
+        self._calibrated_frame = ''
+        if self._motion_enabled:
+            from tf2_ros import Buffer, TransformListener
+            self._motion_tf = Buffer()
+            self._motion_listener = TransformListener(self._motion_tf, self)
         self._intrinsics: Optional[CameraIntrinsics] = None
         self._locked_target_id: Optional[int] = None
         self._last_debug_pub_mono = 0.0
@@ -86,6 +102,8 @@ class YoloByteTrackNode(Node):
             else None
         )
 
+        if self._lidar_corroboration:
+            self.create_subscription(PointCloud2, self._lidar_topic, self._on_cloud, image_qos)
         self.create_subscription(Image, self._image_topic, self._on_image, image_qos)
         self.create_subscription(CameraInfo, self._camera_info_topic, self._on_camera_info, qos_profile_sensor_data)
         self.create_subscription(BehaviorState, self._behavior_state_topic, self._on_behavior_state, behavior_qos)
@@ -134,6 +152,12 @@ class YoloByteTrackNode(Node):
         self.declare_parameter('default_hfov_rad', 1.7453)
         self.declare_parameter('max_frame_age_sec', 0.35)
 
+        self.declare_parameter('reid_motion_lidar_corroboration_enabled', False)
+        self.declare_parameter('reid_motion_lidar_topic', '/lidar/points')
+        self.declare_parameter('reid_motion_guard_enabled', False)
+        self.declare_parameter('reid_motion_max_target_speed_mps', 1.5)
+        self.declare_parameter('reid_motion_world_frame', 'odom')
+        self.declare_parameter('reid_motion_optical_frame', 'camera_optical_frame')
         self.declare_parameter('reid_enabled', True)
         self.declare_parameter('reid_resize_width', 48)
         self.declare_parameter('reid_resize_height', 96)
@@ -152,6 +176,8 @@ class YoloByteTrackNode(Node):
         self.declare_parameter('reid_remap_ids', True)
         self.declare_parameter('reid_enable_swap_guard', True)
         self.declare_parameter('reid_overlap_freeze_iou', 0.25)
+        self.declare_parameter('reid_strict_locked_identity', False)
+        self.declare_parameter('reid_locked_identity_threshold', 0.84)
 
         self.declare_parameter('publish_debug_image', True)
         self.declare_parameter('debug_image_max_hz', 15.0)
@@ -167,6 +193,16 @@ class YoloByteTrackNode(Node):
         self._debug_image_topic = str(p('debug_image_topic'))
         self._max_frame_age_sec = float(p('max_frame_age_sec'))
 
+        self._motion_enabled = bool(p('reid_motion_guard_enabled'))
+        self._lidar_corroboration = self._motion_enabled and bool(p('reid_motion_lidar_corroboration_enabled'))
+        self._lidar_topic = str(p('reid_motion_lidar_topic'))
+        self._motion_world = str(p('reid_motion_world_frame'))
+        self._motion_optical = str(p('reid_motion_optical_frame'))
+        self._motion_limits = MotionLimits(
+            max_target_speed_mps=float(p('reid_motion_max_target_speed_mps')),
+            max_anchor_age_s=5., max_pose_skew_s=0., position_error_m=.08,
+            bearing_error_rad=.07, max_ego_speed_mps=2., max_ego_yaw_rate_rps=3.,
+            max_observation_age_s=.35)
         self._publish_debug_image = bool(p('publish_debug_image'))
         self._debug_image_max_hz = max(0.5, float(p('debug_image_max_hz')))
         self._debug_only_when_sub = bool(p('debug_image_only_when_subscribed'))
@@ -191,6 +227,8 @@ class YoloByteTrackNode(Node):
             remap_ids=bool(p('reid_remap_ids')),
             enable_swap_guard=bool(p('reid_enable_swap_guard')),
             overlap_freeze_iou=float(p('reid_overlap_freeze_iou')),
+            strict_locked_identity=bool(p('reid_strict_locked_identity')),
+            locked_identity_threshold=float(p('reid_locked_identity_threshold')),
         )
 
         self._cfg = PerceptionConfig(
@@ -220,6 +258,24 @@ class YoloByteTrackNode(Node):
             reid=reid_cfg,
         )
 
+    def _cloud_event(self, reason):
+        with self._state_lock:
+            self._cloud_stats[reason] += 1
+
+    def _on_cloud(self, msg):
+        # Do not unpack on executor thread. Store bounded message references only.
+        if (not msg.header.frame_id or not 0 < len(msg.data) <= MAX_CLOUD_BYTES or
+                not 0 < msg.width*msg.height <= MAX_CLOUD_POINTS):
+            self._cloud_event('cloud_packet_outside_bounds')
+            return
+        ns = int(msg.header.stamp.sec)*10**9 + int(msg.header.stamp.nanosec)
+        if ns > 0:
+            with self._state_lock:
+                self._clouds.append((ns,msg))
+                self._cloud_stats['cloud_received'] += 1
+        else:
+            self._cloud_event('cloud_bad_stamp')
+
     def _on_image(self, msg: Image) -> None:
         self._frame_buffer.put(msg)
 
@@ -232,11 +288,94 @@ class YoloByteTrackNode(Node):
         )
         with self._state_lock:
             self._intrinsics = intr
+            if self._motion_enabled:
+                k = msg.k
+                calibrated = (msg.width > 0 and msg.height > 0 and len(k) == 9
+                              and all(math.isfinite(float(v)) for v in k)
+                              and k[0] > 1 and k[4] > 1 and 0 < k[2] < msg.width
+                              and 0 < k[5] < msg.height and k[1] == k[3] == k[6] == k[7] == 0
+                              and abs(k[8]-1.) < 1e-6 and all(v == 0. for v in msg.d))
+                self._calibrated_frame = msg.header.frame_id if calibrated else ''
 
     def _on_behavior_state(self, msg: BehaviorState) -> None:
         tid = int(msg.locked_target_id)
         with self._state_lock:
-            self._locked_target_id = tid if tid > 0 else None
+            new_id = tid if tid > 0 else None
+            if self._motion_enabled:
+                ns = int(msg.header.stamp.sec)*10**9 + int(msg.header.stamp.nanosec)
+                if ns < self._last_behavior_ns:
+                    return
+                self._last_behavior_ns = ns
+                if self._locked_target_id != new_id:
+                    self._lock_generation += 1
+                    if self._locked_target_id is not None:
+                        self._unlock_generation += 1
+            self._locked_target_id = new_id
+
+    def _motion_context(self, msg, intr, calib_frame):
+        from rclpy.time import Time
+        from tf2_ros import TransformException
+        stamp = Time.from_msg(msg.header.stamp)
+        frame = msg.header.frame_id
+        if (not frame or frame != self._motion_optical or frame != calib_frame or
+                stamp.nanoseconds <= 0 or intr is None or
+                (msg.width,msg.height) != (intr.width,intr.height)):
+            intr = None
+
+        def read_pose():
+            # Resolution is lazy (after inference), exact-time, no wait or latest fallback.
+            try:
+                tf = self._motion_tf.lookup_transform(self._motion_world,frame,stamp)
+            except TransformException:
+                return None
+            tr = tf.transform
+            q = tr.rotation
+            tf_ns = Time.from_msg(tf.header.stamp).nanoseconds
+            if tf_ns != stamp.nanoseconds:
+                return None
+            return OpticalTransform(tr.translation.x,tr.translation.y,(q.x,q.y,q.z,q.w),tf_ns)
+        def read_cloud():
+            with self._state_lock:
+                sample = select_cloud(self._clouds,stamp.nanoseconds)
+                if sample is None:
+                    reason = ('no_cloud_received' if not self._clouds else
+                              'only_future_cloud' if all(ns>stamp.nanoseconds for ns,_ in self._clouds)
+                              else 'no_fresh_past_cloud')
+                    self._cloud_stats[reason] += 1
+            if sample is None:
+                return None
+            cloud_ns, cloud = sample
+            # Two-time transform: compensate robot motion between laser acquisition
+            # and image acquisition. Zero timeout; neither time may fall back to latest.
+            try:
+                tf = self._motion_tf.lookup_transform_full(
+                    frame,stamp,cloud.header.frame_id,Time.from_msg(cloud.header.stamp),self._motion_world)
+            except TransformException as exc:
+                self._cloud_event('cloud_tf_'+type(exc).__name__)
+                return None
+            if tf.header.frame_id != frame or tf.child_frame_id != cloud.header.frame_id:
+                self._cloud_event('cloud_tf_frame_mismatch')
+                return None
+            try:
+                xyz = unpack_xyz(cloud)
+                if xyz is None:
+                    self._cloud_event('unsupported_pointcloud_layout')
+                    return None
+                rot = tf.transform.rotation
+                t = tf.transform.translation
+                xyz = transform_xyz(xyz,(rot.x,rot.y,rot.z,rot.w),(t.x,t.y,t.z))
+            except (ValueError,TypeError,BufferError,OverflowError):
+                self._cloud_event('pointcloud_decode_error')
+                return None
+            if xyz is None or len(xyz) == 0:
+                self._cloud_event('no_finite_transformed_points')
+                return None
+            self._cloud_event('cloud_ready')
+            return xyz,cloud_ns
+        return FrameMotionContext(stamp.nanoseconds,intr,read_pose,
+                                  lambda: self.get_clock().now().nanoseconds,self._motion_limits,
+                                  read_cloud=read_cloud if self._lidar_corroboration else None,
+                                  on_event=self._cloud_event if self._lidar_corroboration else None)
 
     def _inference_loop(self) -> None:
         while not self._stop_event.is_set() and rclpy.ok():
@@ -258,6 +397,13 @@ class YoloByteTrackNode(Node):
             with self._state_lock:
                 intrinsics = self._intrinsics
                 locked_id = self._locked_target_id
+                generation = self._lock_generation
+                calibrated_frame = self._calibrated_frame
+                unlock_generation = self._unlock_generation
+
+            if self._motion_enabled and unlock_generation != self._worker_unlock_generation:
+                self.pipeline.reset_motion_lock()
+                self._worker_unlock_generation = unlock_generation
 
             t_inf_start = time.perf_counter()
             records = self.pipeline.process_frame(
@@ -265,6 +411,8 @@ class YoloByteTrackNode(Node):
                 now_sec=time.monotonic(),
                 intrinsics=intrinsics,
                 locked_target_id=locked_id,
+                **({'motion_context': self._motion_context(msg,intrinsics,calibrated_frame)}
+                   if self._motion_enabled else {}),
             )
             infer_ms = (time.perf_counter() - t_inf_start) * 1000.0
 
@@ -284,7 +432,13 @@ class YoloByteTrackNode(Node):
                 target_array_cls=TargetArray,
                 target_state_cls=TargetState,
             )
-            self._det_pub.publish(out_msg)
+            if self._motion_enabled:
+                with self._state_lock:
+                    if generation != self._lock_generation:
+                        continue
+                    self._det_pub.publish(out_msg)
+            else:
+                self._det_pub.publish(out_msg)
 
             pipeline_ms = (time.perf_counter() - t_start) * 1000.0
             now_mono = time.monotonic()
@@ -307,6 +461,13 @@ class YoloByteTrackNode(Node):
 
             if self._log_stats_interval_sec > 0.0 and (now_mono - self._last_stats_log_mono) >= self._log_stats_interval_sec:
                 st = self._frame_buffer.stats()
+                if self._lidar_corroboration:
+                    with self._state_lock:
+                        counts = dict(self._cloud_stats)
+                    self.get_logger().info(f'V2 lidar acquisition counts={counts}')
+                if self._motion_enabled:
+                    self.get_logger().info(
+                        f'V2 frozen negative counts={self.pipeline.reid_gallery.locked_negative_counts}')
                 self.get_logger().info(
                     f'Perception FPS={self._perf.fps:.1f} '
                     f'(infer={self._perf.avg_inference_ms:.1f}ms, pipe={self._perf.avg_pipeline_ms:.1f}ms) '

@@ -1,5 +1,6 @@
 """Lightweight appearance ReID feature extractor and gallery matcher (Stage 5)."""
 
+from collections import deque
 from dataclasses import dataclass, field
 import math
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -50,6 +51,8 @@ class ReIDConfig:
     enable_swap_guard: bool = True
     overlap_freeze_iou: float = 0.25
     min_update_confidence: float = 0.45
+    strict_locked_identity: bool = False
+    locked_identity_threshold: float = 0.84
 
 
 @dataclass
@@ -252,12 +255,27 @@ class ReIDGallery:
         config: Optional[ReIDConfig] = None,
     ) -> None:
         self.cfg = config or (extractor.cfg if extractor is not None else ReIDConfig())
+        if self.cfg.strict_locked_identity and (not self.cfg.enabled or not self.cfg.remap_ids
+                or not math.isfinite(self.cfg.locked_identity_threshold)
+                or not 0.0 < self.cfg.locked_identity_threshold <= 1.0):
+            raise ValueError('Strict identity requires enabled remapping and a finite threshold in (0, 1]')
         self.extractor = extractor or ReIDExtractor(self.cfg)
         self._raw_to_canonical: Dict[int, int] = {}
         self._entries: Dict[int, GalleryEntry] = {}
         self._low_sim_streaks: Dict[int, int] = {}
         self._locked_canonical_id: Optional[int] = None
+        self._locked_views: List[np.ndarray] = []
         self._next_fallback_id = 10000
+        # Only current pre-lock observations qualify as independent negatives.
+        self._prelock_frames = deque(maxlen=3)
+        self._locked_negatives: List[np.ndarray] = []
+        self._locked_negative_identities = 0
+        self._negative_paths = {}  # raw -> (stamp, bbox), alive only while continuously observed
+
+    @property
+    def locked_negative_counts(self):
+        """Diagnostic only: (frozen distinct peers, views, still-continuous peer paths)."""
+        return self._locked_negative_identities, len(self._locked_negatives), len(self._negative_paths)
 
     @property
     def locked_target_id(self) -> Optional[int]:
@@ -266,9 +284,106 @@ class ReIDGallery:
     def set_locked_target(self, target_id: Optional[int]) -> None:
         """Set or clear the behavior-locked target ID used as ReID reference."""
         if target_id is None or int(target_id) <= 0:
+            if self._locked_canonical_id is not None:
+                self._prelock_frames.clear()
             self._locked_canonical_id = None
+            self._locked_negatives = []
+            self._locked_negative_identities = 0
+            self._negative_paths.clear()
+            self._locked_views = []
             return
+        if int(target_id) != self._locked_canonical_id:
+            self._locked_views = []
+            self._locked_negatives = self._freeze_distinct_negatives(int(target_id))
+            self._prelock_frames.clear()
         self._locked_canonical_id = int(target_id)
+        if self.cfg.strict_locked_identity and not self._locked_views:
+            entry = self._entries.get(self._locked_canonical_id)
+            if entry is not None:
+                self._locked_views = [v.copy() for v in (entry.views or [entry.anchor_embedding])]
+
+    @staticmethod
+    def _distinct_person_boxes(a, b):
+        """Strong image-ray separation. Touching arms need not merge two torsos."""
+        wa, ha, wb, hb = a[2]-a[0], a[3]-a[1], b[2]-b[0], b[3]-b[1]
+        if min(wa, ha, wb, hb) <= 0 or not all(math.isfinite(v) for v in (*a, *b)):
+            return False
+        # Both centers must lie clearly OUTSIDE the other's whole horizontal interval.
+        sep = abs((a[0]+a[2]-b[0]-b[2])*.5)
+        if sep <= .5*max(wa, wb) + max(8., .08*min(wa, wb)):
+            return False
+        overlap = (max(0., min(a[2],b[2])-max(a[0],b[0])) *
+                   max(0., min(a[3],b[3])-max(a[1],b[1])))
+        smaller = min(wa*ha, wb*hb)
+        # A minority of either image may overlap. Never regard a nested or
+        # ambiguous crop, or people with near-collinear bearings, as two identities.
+        return overlap < .45*smaller and bbox_iou(a,b) <= .20
+
+    def _eligible_peer_crop(self, i, detections):
+        d = detections[i]
+        return (d.class_name == 'person' and d.confidence >= max(.55, self.cfg.min_update_confidence)
+                and all(j == i or other.class_name != 'person' or
+                        (bbox_iou(d.bbox, other.bbox) <= 0. or
+                         self._distinct_person_boxes(d.bbox, other.bbox))
+                        for j, other in enumerate(detections)))
+
+    def _freeze_distinct_negatives(self, target_id: int) -> List[np.ndarray]:
+        """Freeze pre-lock views; never enroll a new peer after selecting the target."""
+        self._negative_paths.clear()
+        self._locked_negative_identities = 0
+        frames = list(self._prelock_frames)
+        if len(frames) < 3 or any(not 0. < b[0]-a[0] <= .25
+                                  for a, b in zip(frames, frames[1:])):
+            return []
+        def stable(cid):
+            records = [frame.get(cid) for _, frame in frames]
+            if any(r is None for r in records):
+                return False
+            return (all(r[0] == records[-1][0] and
+                        cosine_similarity(r[2], records[-1][2]) >= self.cfg.locked_identity_threshold
+                        for r in records)
+                    and all(bbox_iou(a[1], b[1]) >= .50 for a,b in zip(records, records[1:])))
+
+        if not stable(target_id):
+            return []
+        newest = frames[-1][1]
+        frozen = []
+        for cid in sorted(newest):
+            raw, box, _ = newest[cid]
+            if cid == target_id or raw == newest[target_id][0] or not stable(cid):
+                continue
+            pairs = [(frame[target_id][1], frame[cid][1]) for _, frame in frames]
+            if not all(self._distinct_person_boxes(a,b) for a,b in pairs):
+                continue
+            if len({(a[0]+a[2]) < (b[0]+b[2]) for a,b in pairs}) != 1:
+                continue
+            # Newest first, then consistent earlier crops. Do not alias mutable gallery state.
+            views = []
+            for _, frame in reversed(frames):
+                emb = frame[cid][2]
+                if not any(np.array_equal(emb, prev) for prev in views):
+                    views.append(emb.copy())
+            self._negative_paths[raw] = (frames[-1][0], box)
+            self._locked_negative_identities += 1
+            frozen.extend(views)
+        return frozen
+
+    def _continuous_negative_peers(self, now, detections):
+        # A pre-lock peer maintaining an unbroken, isolated spatial trajectory
+        # is separately known NOT to be the original even if colors converge.
+        # A gap, overlap ambiguity or raw-ID discontinuity retires that path;
+        # this is never a permanent raw ID blacklist or a positive association.
+        veto = set()
+        paths = {}
+        for i, d in enumerate(detections):
+            prior = self._negative_paths.get(d.track_id)
+            if (prior is not None and 0. < now-prior[0] <= .25 and
+                    bbox_iou(prior[1], d.bbox) >= .50 and self._eligible_peer_crop(i, detections)
+                    and sum(1 for x in detections if x.track_id == d.track_id) == 1):
+                paths[d.track_id] = (now,d.bbox)
+                veto.add(i)
+        self._negative_paths = paths
+        return veto
 
     def get_entry(self, canonical_id: int) -> Optional[GalleryEntry]:
         return self._entries.get(int(canonical_id))
@@ -278,6 +393,11 @@ class ReIDGallery:
         self._entries.clear()
         self._low_sim_streaks.clear()
         self._locked_canonical_id = None
+        self._locked_views = []
+        self._locked_negatives = []
+        self._locked_negative_identities = 0
+        self._negative_paths.clear()
+        self._prelock_frames.clear()
 
     def _prune_expired(self, now_sec: float) -> None:
         ttl = self.cfg.gallery_ttl_sec
@@ -318,11 +438,16 @@ class ReIDGallery:
         return cid
 
     def _anchor_similarity(self, emb: np.ndarray, entry: GalleryEntry) -> float:
+        if (self.cfg.strict_locked_identity and entry.canonical_id == self._locked_canonical_id
+                and self._locked_views):
+            return max(cosine_similarity(emb, v) for v in self._locked_views)
         if entry.views:
             return max(cosine_similarity(emb, v) for v in entry.views)
         return cosine_similarity(emb, entry.anchor_embedding)
 
     def _entry_similarity(self, emb: np.ndarray, entry: GalleryEntry) -> float:
+        if self.cfg.strict_locked_identity and entry.canonical_id == self._locked_canonical_id:
+            return self._anchor_similarity(emb, entry)
         sim_ema = cosine_similarity(emb, entry.embedding)
         sim_anchor = self._anchor_similarity(emb, entry)
         return 0.5 * (sim_ema + sim_anchor)
@@ -381,10 +506,15 @@ class ReIDGallery:
         image_bgr: np.ndarray,
         detections: Sequence[TrackedDetection],
         now_sec: float,
+        *, locked_eligible: Optional[Sequence[bool]] = None,
     ) -> List[ReIDOutput]:
         """Compute embeddings, resolve canonical IDs via gallery matching, and emit ReIDOutput list."""
+        if locked_eligible is not None and len(locked_eligible) != len(detections):
+            raise ValueError("One locked eligibility verdict per detection is required")
         self._prune_expired(now_sec)
         if not detections:
+            self._negative_paths.clear()
+            self._prelock_frames.clear()
             return []
 
         embeddings = [
@@ -601,6 +731,48 @@ class ReIDGallery:
                     used_canon_ids.add(other_cid)
                     reidentified_from[best_idx] = locked_entry.canonical_id
 
+        if self.cfg.strict_locked_identity and locked_entry is not None:
+            # Verify even a continuing raw ID. ByteTrack may attach that ID to
+            # a newly exposed person when the original is behind an occluder.
+            self.set_locked_target(self._locked_canonical_id)
+            scores = [self._anchor_similarity(emb, locked_entry)
+                      if det.class_name == locked_entry.class_name else 0.
+                      for det, emb in zip(detections, embeddings)]
+            order = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
+            verified = (order[0] if order and scores[order[0]] >= self.cfg.locked_identity_threshold
+                        and (len(order) == 1 or scores[order[0]]-scores[order[1]] >= .05) else None)
+            peer_veto = self._continuous_negative_peers(now_sec, detections) if self._negative_paths else ()
+            if verified in peer_veto:
+                verified = None
+            if verified is not None and self._locked_negatives:
+                negative = max(cosine_similarity(embeddings[verified], v)
+                               for v in self._locked_negatives)
+                if scores[verified] - negative < .05:
+                    verified = None  # Reject ambiguity; never try the runner-up.
+            if verified is not None and locked_eligible is not None and not locked_eligible[verified]:
+                verified = None  # Motion only vetoes; never promote a runner-up.
+            for idx, cid in list(assigned_canon_ids.items()):
+                if cid == locked_entry.canonical_id and idx != verified:
+                    new_id = self._allocate_canonical_id(detections[idx].track_id, used_canon_ids)
+                    assigned_canon_ids[idx] = new_id
+                    self._raw_to_canonical[detections[idx].track_id] = new_id
+                    used_canon_ids.add(new_id)
+                    reidentified_from[idx] = None
+            if verified is not None:
+                assigned_canon_ids[verified] = locked_entry.canonical_id
+                self._raw_to_canonical[detections[verified].track_id] = locked_entry.canonical_id
+                reidentified_from[verified] = locked_entry.canonical_id
+
+        if locked_eligible is not None and locked_entry is None and self._locked_canonical_id is not None:
+            # A raw track first seen after an unknown/manual selection is not a seed.
+            for idx, cid in list(assigned_canon_ids.items()):
+                if cid == self._locked_canonical_id:
+                    new_id = self._allocate_canonical_id(detections[idx].track_id, used_canon_ids | {cid})
+                    assigned_canon_ids[idx] = new_id
+                    self._raw_to_canonical[detections[idx].track_id] = new_id
+                    used_canon_ids.add(new_id)
+                    reidentified_from[idx] = None
+
         # Compute pre-update similarities, then update gallery prototypes cleanly
         similarities: List[float] = []
 
@@ -637,6 +809,10 @@ class ReIDGallery:
                 existing.last_seen_time = now_sec
                 existing.last_bbox = det.bbox
                 existing.hit_count += 1
+                if self.cfg.strict_locked_identity and cid == self._locked_canonical_id:
+                    # Preserve the manually locked reference; no single-person
+                    # shortcut or diverse-view enrollment may train it on a hijack.
+                    continue
                 sim_to_views = self._anchor_similarity(emb, existing)
 
                 min_edge_gap = 1e9
@@ -668,6 +844,12 @@ class ReIDGallery:
                     blended = (1.0 - alpha) * existing.embedding + alpha * emb
                     existing.embedding = _l2_normalize(blended)
 
+        if self.cfg.strict_locked_identity and self._locked_canonical_id is None:
+            self._prelock_frames.append((now_sec, {
+                assigned_canon_ids[i]: (d.track_id, d.bbox, embeddings[i].copy())
+                for i, d in enumerate(detections)
+                if self._eligible_peer_crop(i, detections)
+            }))
         return [
             ReIDOutput(
                 target_id=assigned_canon_ids[idx],

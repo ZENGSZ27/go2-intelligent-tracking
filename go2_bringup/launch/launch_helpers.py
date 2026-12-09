@@ -119,6 +119,8 @@ def build_core_perception_fusion_behavior(
     enable_target_recovery: bool = True,
     enable_padded_redetection: bool = False,
     fusion_overrides_file: str = '',
+    behavior_overrides_file: str = '',
+    perception_overrides_file: str = '',
 ) -> List:
     sim_time_str = bool_str(use_sim_time)
     model_path = resolve_perception_model_path(perception_backend)
@@ -135,6 +137,7 @@ def build_core_perception_fusion_behavior(
                 'use_ultralytics_tracker': 'true',
                 'short_gap_reassociation_sec': '0.0' if enable_target_recovery else '0.2',
                 'enable_padded_redetection': bool_str(enable_padded_redetection),
+                'overrides_file': perception_overrides_file,
             },
         ),
         include_launch(
@@ -149,6 +152,7 @@ def build_core_perception_fusion_behavior(
                 'use_sim_time': sim_time_str,
                 'auto_lock_on_start': bool_str(auto_lock_on_start),
                 'enable_target_recovery': bool_str(enable_target_recovery),
+                'overrides_file': behavior_overrides_file,
             },
         ),
     ]
