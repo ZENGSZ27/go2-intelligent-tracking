@@ -198,6 +198,10 @@ class SafetySupervisorNode(Node):
                 'Rejected non-finite Twist on %s; published zero velocity' % self.input_cmd_topic,
                 throttle_duration_sec=1.0,
             )
+        else:
+            # Evaluate every guard on fresh input immediately. The independent
+            # 50 Hz steady timer remains responsible for watchdog expiry.
+            self._control_loop()
 
     def _scan_cb(self, msg: LaserScan) -> None:
         if not is_valid_scan(msg.ranges, msg.angle_min, msg.angle_increment,

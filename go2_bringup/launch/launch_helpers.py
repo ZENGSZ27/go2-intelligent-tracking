@@ -118,6 +118,7 @@ def build_core_perception_fusion_behavior(
     auto_lock_on_start: bool,
     enable_target_recovery: bool = True,
     enable_padded_redetection: bool = False,
+    fusion_overrides_file: str = '',
 ) -> List:
     sim_time_str = bool_str(use_sim_time)
     model_path = resolve_perception_model_path(perception_backend)
@@ -139,7 +140,7 @@ def build_core_perception_fusion_behavior(
         include_launch(
             'go2_fusion',
             'fusion.launch.py',
-            {'use_sim_time': sim_time_str},
+            {'use_sim_time': sim_time_str, 'overrides_file': fusion_overrides_file},
         ),
         include_launch(
             'go2_behavior',

@@ -12,6 +12,7 @@ struct AxisConfig {
 };
 
 struct MotionSmootherConfig {
+  bool follow_shaped_input{false};
   double deadband_eps{0.005};
   double vx_min{-0.25};
   double vx_max{0.42};
@@ -135,8 +136,10 @@ class MotionSmoother {
     const Twist2D effective_raw = timed_out ? Twist2D{0.0, 0.0, 0.0} : raw_target;
 
     double env_scale = 1.0;
-    const Twist2D clamped = clampElliptic(effective_raw, &env_scale);
-    const Twist2D blended = applyTurnArcBlending(clamped);
+    // A safety-filtered upstream ramp already contains deadband and turn-arc
+    // shaping. Preserve its small first samples, but always keep the envelope.
+    const Twist2D clamped = clampElliptic(effective_raw, &env_scale, !cfg_.follow_shaped_input);
+    const Twist2D blended = cfg_.follow_shaped_input ? clamped : applyTurnArcBlending(clamped);
 
     result.clamped_target = blended;
     result.envelope_scale = env_scale;
@@ -177,6 +180,32 @@ class MotionSmoother {
         (st.v * v_err < 0.0) ||
         (std::abs(target_v) < std::abs(st.v) && st.v * target_v >= 0.0);
     const double a_lim = decelerating ? ax.max_decel : ax.max_accel;
+
+    if (cfg_.follow_shaped_input) {
+      // Bound the finite differences of the published velocity samples, rather
+      // than invert an endpoint acceleration (which amplifies receipt jitter).
+      // Reference slope allows following a moving ramp; the original braking
+      // bound still slows convergence when that reference stops changing.
+      const double previous_ref = st.has_prev_ref ? st.prev_ref : st.v;
+      const double ref_accel = (target_v - previous_ref) / dt;
+      // Leave one sample's braking distance before a hard velocity boundary.
+      const double jerk_step = ax.max_jerk * dt;
+      const double brake_bound = std::sqrt(jerk_step * jerk_step +
+                                           2.0 * ax.max_jerk * std::abs(v_err)) - jerk_step;
+      // Use the stricter of the original acceleration/deceleration limits so a
+      // velocity reversal cannot abruptly shrink the allowed acceleration and
+      // create a jerk spike. Mandatory zero stops still reset outside this path.
+      const double follow_limit = std::min(ax.max_accel, ax.max_decel);
+      const double bound = std::min(follow_limit, std::abs(ref_accel) + brake_bound);
+      const double desired_accel = std::clamp(v_err / dt, -bound, bound);
+      const double change = std::clamp(desired_accel - st.a,
+                                      -ax.max_jerk * dt, ax.max_jerk * dt);
+      st.a = std::clamp(st.a + change, -follow_limit, follow_limit);
+      st.v += st.a * dt;
+      st.prev_ref = target_v;
+      st.has_prev_ref = true;
+      return;
+    }
 
     const double snap_velocity_eps = std::min(
         cfg_.velocity_snap_eps, 0.25 * ax.max_jerk * dt * dt);

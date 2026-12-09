@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <unordered_map>
 
 #include <Eigen/Dense>
@@ -49,6 +50,7 @@ class TargetKalmanFilter2D {
     z_ = 0.5;
     last_predict_sec_ = 0.0;
     last_meas_sec_ = 0.0;
+    last_update_sec_ = -std::numeric_limits<double>::infinity();
     meas_count_ = 0;
   }
 
@@ -62,13 +64,14 @@ class TargetKalmanFilter2D {
     z_ = mz;
     last_predict_sec_ = stamp_sec;
     last_meas_sec_ = stamp_sec;
+    last_update_sec_ = stamp_sec;
     meas_count_ = 1;
     consecutive_rejects_ = 0;
     initialized_ = true;
   }
 
   void predictTo(double stamp_sec) {
-    if (!initialized_) return;
+    if (!initialized_ || !std::isfinite(stamp_sec)) return;
     double dt = stamp_sec - last_predict_sec_;
     if (dt <= 1e-6) {
       return;
@@ -101,13 +104,20 @@ class TargetKalmanFilter2D {
   }
 
   bool update(double mx, double my, double mz, double stamp_sec) {
-    if (!std::isfinite(mx) || !std::isfinite(my) || !std::isfinite(mz)) {
+    if (!std::isfinite(mx) || !std::isfinite(my) || !std::isfinite(mz) ||
+        !std::isfinite(stamp_sec)) {
       return false;
     }
     if (!initialized_) {
       initialize(mx, my, mz, stamp_sec);
       return true;
     }
+
+    // Camera frames may reuse a LiDAR cloud. Assimilate each sensor sample
+    // once, including rejected samples, and never update a future state with
+    // an older observation.
+    if (stamp_sec <= last_update_sec_ + 1e-6 || stamp_sec < last_predict_sec_ - 1e-6) return false;
+    last_update_sec_ = stamp_sec;
 
     predictTo(stamp_sec);
 
@@ -161,7 +171,7 @@ class TargetKalmanFilter2D {
     if (age < 0.0 || age > cfg_.bridge_max_sec) {
       return false;
     }
-    const double max_var = std::max(P_(0, 0), P_(1, 1));
+    const double max_var = projectState(stamp_sec).max_pos_var;
     return std::isfinite(max_var) && max_var <= cfg_.bridge_max_pos_var;
   }
 
@@ -179,6 +189,27 @@ class TargetKalmanFilter2D {
     return st;
   }
 
+  // Project a copy for image-time association/output without advancing the
+  // sensor-time posterior. A cloud can be slightly newer than its paired image;
+  // CV retrodiction keeps that output in the image's declared frame/time too.
+  KalmanState2D projectState(double stamp_sec) const {
+    auto st = state(stamp_sec);
+    if (!initialized_ || !std::isfinite(stamp_sec)) return KalmanState2D{};
+    const double dt = std::clamp(stamp_sec - last_predict_sec_, -1., 1.);
+    st.x += st.vx * dt;
+    st.y += st.vy * dt;
+    const double q = .25 * std::pow(dt, 4) * cfg_.process_noise_acc * cfg_.process_noise_acc;
+    const double px = P_(0, 0) + 2. * dt * P_(0, 2) + dt * dt * P_(2, 2) + q;
+    const double py = P_(1, 1) + 2. * dt * P_(1, 3) + dt * dt * P_(3, 3) + q;
+    if (!std::isfinite(px) || !std::isfinite(py) || !std::isfinite(st.x) || !std::isfinite(st.y)) {
+      st.valid = false;
+      st.max_pos_var = std::numeric_limits<double>::infinity();
+      return st;
+    }
+    st.max_pos_var = std::max(0., std::max(px, py));
+    return st;
+  }
+
   bool initialized() const { return initialized_; }
   double lastMeasSec() const { return last_meas_sec_; }
   int measCount() const { return meas_count_; }
@@ -191,6 +222,7 @@ class TargetKalmanFilter2D {
   double z_{0.5};
   double last_predict_sec_{0.0};
   double last_meas_sec_{0.0};
+  double last_update_sec_{-std::numeric_limits<double>::infinity()};
   int meas_count_{0};
   int consecutive_rejects_{0};
 };

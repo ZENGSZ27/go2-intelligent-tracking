@@ -22,12 +22,14 @@ class ShortGapByteTracker:
         self._measurements = {}
 
     def recent_targets(self):
+        """Use first-loss grace for lost IDs; reject absolute stale references."""
         now = time.monotonic()
         pool = self.tracker.tracked_stracks + self.tracker.lost_stracks
         if len({track.track_id for track in pool}) != 1:
             return []
         return [(tid, box, cls) for tid, (box, cls, seen) in self._measurements.items()
-                if 0.0 <= now - seen < self.grace_sec]
+                if 0.0 <= now - self._lost_since.get(tid, seen) < self.grace_sec
+                and 0.0 <= now - seen <= .35]
 
     def update(self, detections, image=None, allow_new_tracks=True):
         from ultralytics.trackers.basetrack import TrackState

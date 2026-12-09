@@ -1,6 +1,8 @@
 """V1-only Gazebo acceptance. Never starts hardware drivers or global cleanup."""
 from contextlib import contextmanager
 import argparse
+import json
+import math
 import os
 from pathlib import Path
 import signal
@@ -103,10 +105,11 @@ def owned_simulation(command, log_path):
 
 
 def run_tracking(trajectory, log_dir, duration_sec=15.0, stability=False, run_number=1,
-                 padded_redetection=False, sim_mode='quadruped'):
+                 padded_redetection=False, sim_mode='quadruped', target_speed_mps=0.28):
     command = _sim_launch_cmd('tracking_open', 'static', planner_mode='v1_safety_zone',
                               enable_gesture=False, enable_dashboard=False, sim_mode=sim_mode)
     command.append(f'enable_padded_redetection:={str(padded_redetection).lower()}')
+    command.append(f'target_speed_mps:={target_speed_mps}')
     with owned_simulation(command, log_dir / f'v1_{trajectory}_{run_number}.log') as process:
         backend_topic = '/cmd_vel_planar' if sim_mode == 'kinematic' else '/cmd_vel/smooth'
         monitor = BenchmarkMonitorNode(use_sim_time=True, backend_cmd_topic=backend_topic)
@@ -148,15 +151,22 @@ def main(argv=None):
     parser.add_argument('--stability', action='store_true')
     parser.add_argument('--padded-redetection', action='store_true')
     parser.add_argument('--sim-mode', choices=('quadruped', 'kinematic'), default='quadruped')
+    parser.add_argument('--target-speed-mps', type=float, default=.28)
     args = parser.parse_args(argv)
     if args.duration_sec < 15.0 or args.repetitions < 1:
         parser.error('duration-sec must be >=15 and repetitions must be >=1')
+    if not math.isfinite(args.target_speed_mps) or args.target_speed_mps < .05:
+        parser.error('target-speed-mps must be finite and >=0.05')
     if os.environ.get('ROS_LOCALHOST_ONLY') != '1' or os.environ.get('ROS_DOMAIN_ID', '0') == '0':
         parser.error('V1 simulation acceptance requires ROS_LOCALHOST_ONLY=1 and a nonzero ROS_DOMAIN_ID')
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
-    log_dir = Path('/tmp/go2_v1_acceptance_logs')
-    log_dir.mkdir(exist_ok=True)
+    # Keep each invocation's launch evidence beside its reports. A later
+    # diagnostic run must not overwrite logs from an earlier failed batch.
+    log_dir = output / 'launch_logs'
+    log_dir.mkdir(parents=True, exist_ok=True)
+    scenario_dir = output / 'scenarios'
+    scenario_dir.mkdir(parents=True, exist_ok=True)
     git_command = ['git']
     try:
         source_commit = subprocess.check_output(
@@ -177,16 +187,21 @@ def main(argv=None):
     rclpy.init()
     try:
         workloads = [(trajectory, repeat) for repeat in range(1, args.repetitions + 1)
-                     for trajectory in (('straight', 'curve') if args.scenario == 'all' else (args.scenario,))]
+                     for trajectory in (('straight', 'curve', 'stop_and_go')
+                                        if args.scenario == 'all' else (args.scenario,))]
         for trajectory, repeat in workloads:
             print(f'Running V1 {trajectory}, run {repeat}, {args.duration_sec:g}s...', flush=True)
             try:
                 result = run_tracking(trajectory, log_dir, args.duration_sec, args.stability, repeat,
-                                      args.padded_redetection, args.sim_mode)
+                                      args.padded_redetection, args.sim_mode, args.target_speed_mps)
             except Exception as error:
                 result = dict(name=f'v1_{trajectory}_tracking', passed=False,
                               summary=str(error), assertions={'scenario_completed': False})
             scenarios.append(result)
+            # Persist completed rounds immediately, including failures, rather
+            # than keeping the only copy in memory until the entire batch ends.
+            (scenario_dir / f'{trajectory}_run_{repeat}.json').write_text(
+                json.dumps(result, indent=2, ensure_ascii=False), encoding='utf-8')
             print(f"{'PASS' if result['passed'] else 'FAIL'}: {result['summary']}", flush=True)
             if not result['passed']:
                 print(f"Failed criteria: {[name for name, passed in result['assertions'].items() if not passed]}", flush=True)
@@ -195,6 +210,12 @@ def main(argv=None):
         write_benchmark_reports(str(output), scenarios, {
             'os': 'Ubuntu 22.04 WSL2', 'rmw': os.environ.get('RMW_IMPLEMENTATION'),
             'ros_domain_id': os.environ.get('ROS_DOMAIN_ID'), 'profile': 'V1',
+            'fastdds_profile': os.environ.get('FASTRTPS_DEFAULT_PROFILES_FILE'),
+            'fastdds_publication_mode_env': os.environ.get('RMW_FASTRTPS_PUBLICATION_MODE'),
+            'fastdds_use_qos_from_xml_env': os.environ.get('RMW_FASTRTPS_USE_QOS_FROM_XML'),
+            'build_prefix': os.environ.get('GO2_TRACKING_BUILD_BASE'),
+            'install_prefix': os.environ.get('GO2_TRACKING_INSTALL_BASE'),
+            'gazebo_master_uri': os.environ.get('GAZEBO_MASTER_URI'),
             'planner_mode': 'v1_safety_zone', 'target_recovery': False,
             'perception_backend': 'pytorch', 'sim_mode': args.sim_mode,
             'backend_command_topic': '/cmd_vel_planar' if args.sim_mode == 'kinematic' else '/cmd_vel/smooth',
@@ -203,6 +224,7 @@ def main(argv=None):
             'duration_sec': args.duration_sec, 'repetitions': args.repetitions,
             'stability_gate': args.stability,
             'enable_padded_redetection': args.padded_redetection,
+            'target_speed_mps': args.target_speed_mps,
             'camera_note': 'Headless Gazebo camera; 8 FPS is this simulation gate, not the real-camera performance target.',
             'v1_detection_grace_sec': 0.20,
         })

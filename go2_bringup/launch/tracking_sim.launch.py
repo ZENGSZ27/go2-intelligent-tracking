@@ -2,6 +2,7 @@
 import os
 import sys
 
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
@@ -85,6 +86,9 @@ def _launch_setup(context, *args, **kwargs):
             auto_lock_on_start=auto_lock,
             enable_target_recovery=(planner_mode != 'v1_safety_zone'),
             enable_padded_redetection=parse_bool(LaunchConfiguration('enable_padded_redetection').perform(context)),
+            fusion_overrides_file=(os.path.join(
+                get_package_share_directory('go2_fusion'), 'config',
+                'fusion_kinematic_overrides.yaml') if sim_mode == 'kinematic' else ''),
         )
     )
 

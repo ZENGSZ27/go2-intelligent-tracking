@@ -6,6 +6,108 @@
 
 #include "go2_fusion/camera_lidar_fusion.hpp"
 #include "go2_fusion/kalman_tracker.hpp"
+#include "go2_fusion/pose_history.hpp"
+
+TEST(FusionPoseTimeTest, UsesPoseAtMeasurementTimeInsteadOfLatestPose) {
+  go2_fusion::PoseHistory2D history;
+  ASSERT_TRUE(history.add({1., 0., 0., 0., 1., 0., 0.}));
+  ASSERT_TRUE(history.add({1.1, .1, 0., 0., 1., 0., 0.}));
+  const auto pose = history.sample(1.05);
+  ASSERT_TRUE(pose);
+  EXPECT_NEAR(pose->x, .05, 1e-12);
+  // A stationary object's range was sampled at 1.05 s. Using the latest
+  // robot pose would fabricate 5 cm of object motion.
+  EXPECT_NEAR(pose->x + 1.95, 2., 1e-12);
+  EXPECT_FALSE(history.sample(.5));
+  EXPECT_FALSE(history.sample(1.5));
+}
+
+TEST(FusionPoseTimeTest, InterpolatesYawAcrossPiAndBoundsTwistExtrapolation) {
+  go2_fusion::PoseHistory2D history;
+  ASSERT_TRUE(history.add({1., 0., 0., 3.13, 0., 0., 0.}));
+  ASSERT_TRUE(history.add({1.1, 0., 0., -3.13, 0., 0., 0.}));
+  auto pose = history.sample(1.05);
+  ASSERT_TRUE(pose);
+  EXPECT_NEAR(std::abs(pose->yaw), M_PI, 1e-9);
+  history.clear();
+  ASSERT_TRUE(history.add({2., 0., 0., 0., 1., 0., 1.}));
+  pose = history.sample(2.02);
+  ASSERT_TRUE(pose);
+  EXPECT_NEAR(pose->x, std::sin(.02), 1e-12);
+  EXPECT_NEAR(pose->y, 1. - std::cos(.02), 1e-12);
+  EXPECT_NEAR(pose->yaw, .02, 1e-12);
+  EXPECT_FALSE(history.sample(2.1));
+}
+
+TEST(FusionPoseTimeTest, RejectsBadPosesAndInterpolationAcrossMissingData) {
+  go2_fusion::PoseHistory2D history;
+  EXPECT_FALSE(history.add({1., std::numeric_limits<double>::quiet_NaN()}));
+  ASSERT_TRUE(history.add({1., 0., 0., 0.}));
+  EXPECT_FALSE(history.add({.9, 99., 0., 0.}));
+  ASSERT_TRUE(history.add({1.3, .3, 0., 0.}));
+  EXPECT_FALSE(history.sample(1.15));
+  EXPECT_FALSE(history.sample(std::numeric_limits<double>::quiet_NaN()));
+  ASSERT_TRUE(history.add({5., 5., 0., 0.}));
+  EXPECT_FALSE(history.sample(1.));
+}
+
+TEST(FusionMeasurementTimeTest, DoesNotAssimilateTheSameSensorSampleTwice) {
+  go2_fusion::TargetKalmanFilter2D filter;
+  ASSERT_TRUE(filter.update(1., 0., .5, 1.0));
+  ASSERT_TRUE(filter.update(1.02, 0., .5, 1.1));
+  const auto before = filter.state(1.1);
+  // A later image can select a different ROI from the same point cloud. It is
+  // still not a new independent sensor observation.
+  EXPECT_FALSE(filter.update(1.04, 0., .5, 1.1));
+  const auto after = filter.state(1.1);
+  EXPECT_DOUBLE_EQ(after.x, before.x);
+  EXPECT_DOUBLE_EQ(after.vx, before.vx);
+  EXPECT_DOUBLE_EQ(after.max_pos_var, before.max_pos_var);
+}
+
+TEST(FusionMeasurementTimeTest, RejectsOutOfSequenceAndNonfiniteTime) {
+  go2_fusion::TargetKalmanFilter2D filter;
+  EXPECT_FALSE(filter.update(1., 0., .5, std::numeric_limits<double>::quiet_NaN()));
+  EXPECT_FALSE(filter.initialized());
+  ASSERT_TRUE(filter.update(1., 0., .5, 1.0));
+  filter.predictTo(1.3);
+  const auto before = filter.state(1.3);
+  EXPECT_FALSE(filter.update(1.04, 0., .5, 1.2));
+  const auto after = filter.state(1.3);
+  EXPECT_DOUBLE_EQ(after.x, before.x);
+  EXPECT_DOUBLE_EQ(after.vx, before.vx);
+  EXPECT_DOUBLE_EQ(after.max_pos_var, before.max_pos_var);
+}
+
+TEST(FusionMeasurementTimeTest, RejectedCloudCannotBeRecountedUntilReanchor) {
+  go2_fusion::KalmanConfig config;
+  config.reanchor_reject_count = 3;
+  config.reanchor_min_age_sec = 0.;
+  go2_fusion::TargetKalmanFilter2D filter(config);
+  ASSERT_TRUE(filter.update(1., 0., .5, 1.0));
+  ASSERT_TRUE(filter.update(1., 0., .5, 1.1));
+  for (int image = 0; image < 10; ++image) EXPECT_FALSE(filter.update(10., 0., .5, 1.2));
+  EXPECT_EQ(filter.measCount(), 2);
+  EXPECT_LT(filter.state(1.2).x, 2.);
+}
+
+TEST(FusionMeasurementTimeTest, ImageProjectionNeverAdvancesTheSensorPosterior) {
+  go2_fusion::TargetKalmanFilter2D filter;
+  ASSERT_TRUE(filter.update(1., 0., .5, 1.0));
+  ASSERT_TRUE(filter.update(1.02, 0., .5, 1.1));
+  const auto before = filter.state(1.1);
+  const auto future = filter.projectState(1.2);
+  EXPECT_NEAR(future.x, before.x + .1 * before.vx, 1e-12);
+  EXPECT_DOUBLE_EQ(filter.state(1.1).x, before.x);
+  EXPECT_DOUBLE_EQ(filter.state(1.1).max_pos_var, before.max_pos_var);
+  // A new cloud older than the projected image remains a valid new sample.
+  ASSERT_TRUE(filter.update(1.04, 0., .5, 1.18));
+  const auto posterior = filter.state(1.18);
+  const auto image = filter.projectState(1.15);
+  EXPECT_NEAR(image.x, posterior.x - .03 * posterior.vx, 1e-12);
+  EXPECT_GE(image.max_pos_var, 0.);
+  EXPECT_FALSE(filter.projectState(std::numeric_limits<double>::quiet_NaN()).valid);
+}
 #include "go2_fusion/lidar_processing.hpp"
 
 using namespace go2_fusion;

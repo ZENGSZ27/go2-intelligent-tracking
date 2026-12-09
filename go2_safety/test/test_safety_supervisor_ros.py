@@ -62,6 +62,45 @@ def test_estop_generation_remains_visible_after_release():
         rclpy.shutdown()
 
 
+def test_fresh_command_is_checked_and_published_without_waiting_for_timer(monkeypatch):
+    from types import SimpleNamespace
+    import go2_safety.safety_supervisor_node as module
+    sup = _make_isolated_supervisor()
+    commands = []
+    sup.cmd_pub = SimpleNamespace(publish=commands.append)
+    clock = [10.0]
+    monkeypatch.setattr(module.time, 'monotonic', lambda: clock[0])
+    sup._last_step_mono = clock[0] - .02
+    clear = LaserScan(angle_min=-.5, angle_increment=.1,
+                      range_min=.15, range_max=15., ranges=[10.] * 10)
+    moving = Twist()
+    moving.linear.x = .1
+    try:
+        sup._scan_cb(clear)
+        sup._cmd_cb(moving)
+        assert commands and commands[-1].linear.x > 0, 'Fresh command waited for timer'
+        # Fresh commands never excuse stale sensors on the event path.
+        clock[0] += .501
+        sup._cmd_cb(moving)
+        assert commands[-1].linear.x == 0
+        sup._scan_cb(clear)
+        clock[0] += .02
+        sup._cmd_cb(moving)
+        assert commands[-1].linear.x > 0
+        # The independent heartbeat still enforces the original 200 ms expiry.
+        clock[0] += .201
+        sup._control_loop()
+        assert commands[-1].linear.x == 0
+        sup._estop_srv_cb(SafetyEstop.Request(engage=True), SafetyEstop.Response())
+        clock[0] += .02
+        sup._scan_cb(clear)
+        sup._cmd_cb(moving)
+        assert commands[-1].linear.x == 0
+    finally:
+        sup.destroy_node()
+        rclpy.shutdown()
+
+
 @pytest.mark.parametrize('ranges,increment', [([], 0.1), ([math.nan] * 10, 0.1),
                                             ([2.0] * 10, 0.0), ([0.0] * 10, 0.1)])
 def test_invalid_scan_does_not_refresh_watchdog_or_replace_obstacle(ranges, increment):

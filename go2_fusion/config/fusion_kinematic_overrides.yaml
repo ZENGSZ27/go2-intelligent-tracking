@@ -1,0 +1,7 @@
+# Gazebo kinematic target centroid calibration, not a physical L1 calibration.
+# Unique accepted stationary centroids in the 8dfde42 trace: sigma 1.1-1.4 mm.
+# Keep a conservative 40 mm allowance for ROI, model geometry and pose error.
+# Q=1.5, gating, speed bounds, freshness and bridge limits come from the base file.
+camera_lidar_fusion_node:
+  ros__parameters:
+    kalman_meas_noise_pos: 0.04

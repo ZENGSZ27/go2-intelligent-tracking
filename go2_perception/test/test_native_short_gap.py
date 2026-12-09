@@ -116,3 +116,28 @@ def test_recent_measurements_expire_and_secondary_pass_cannot_spawn_ids(monkeypa
     far.data[:, [0,2]] += 500
     assert len(tracker.update(far, allow_new_tracks=False)) == 0
     assert tracker.tracker.args.new_track_thresh == .50
+
+
+def test_redetection_history_uses_first_missing_frame_deadline_without_extending_it(monkeypatch):
+    clock = [10.0]
+    monkeypatch.setattr(time, 'monotonic', lambda: clock[0])
+    tracker = make_tracker()
+    assert len(tracker.update(boxes(.85))) == 1
+    clock[0] = 10.10
+    assert len(tracker.update(boxes(None))) == 0
+    clock[0] = 10.25  # Last success is 250 ms old; first miss is only 150 ms old.
+    assert len(tracker.recent_targets()) == 1
+    assert len(tracker.update(boxes(None))) == 0
+    clock[0] = 10.301
+    assert tracker.recent_targets() == []
+
+
+def test_first_missing_frame_cannot_revive_an_absolute_stale_reference(monkeypatch):
+    clock = [10.0]
+    monkeypatch.setattr(time, 'monotonic', lambda: clock[0])
+    tracker = make_tracker()
+    assert len(tracker.update(boxes(.85))) == 1
+    clock[0] = 10.31
+    assert len(tracker.update(boxes(None))) == 0
+    clock[0] = 10.36
+    assert tracker.recent_targets() == []

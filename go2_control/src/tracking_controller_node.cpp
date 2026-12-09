@@ -134,6 +134,9 @@ class TrackingControllerNode : public rclcpp::Node {
     last_target_ = toTargetInput(*msg);
     last_target_steady_ = std::chrono::steady_clock::now();
     has_target_ = true;
+    // Consume a fresh estimate immediately. The timer remains the watchdog
+    // heartbeat; an unrelated timer phase must not delay restart response.
+    controlStep();
   }
 
   void predictedTargetCallback(const go2_interfaces::msg::TargetState::ConstSharedPtr msg) {
@@ -151,6 +154,8 @@ class TrackingControllerNode : public rclcpp::Node {
     last_behavior_.state_elapsed_sec = msg->state_elapsed_sec;
     last_behavior_steady_ = std::chrono::steady_clock::now();
     has_behavior_ = true;
+    // Apply both operator stops and authorized resumes through the same gates.
+    controlStep();
   }
 
   void odomCallback(const nav_msgs::msg::Odometry::ConstSharedPtr msg) {

@@ -237,6 +237,12 @@ class SimMotionAdapterNode : public rclcpp::Node {
     const bool safety_ok = safetyAllowsMotion(now_steady);
     const bool explicit_stop = raw_target_.vx == 0.0 && raw_target_.vy == 0.0 && raw_target_.wz == 0.0;
     const bool hard_stop = !safety_ok || timed_out || explicit_stop;
+    auto smoother_config = smoother_->config();
+    // Only the kinematic fallback consumes the final, already shaped safety
+    // command. Raw backend input and quadruped gait retain their original path.
+    smoother_config.follow_shaped_input =
+        sim_mode_ == "kinematic" && active_source_ == "cmd_vel_fallback";
+    smoother_->setConfig(smoother_config);
     const bool odom_fresh = has_odom_ &&
         std::chrono::duration<double>(now_steady - last_odom_steady_).count() <= quadruped_odom_timeout_sec_;
     SmootherStepResult res;
