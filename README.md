@@ -2,14 +2,23 @@
 
 基于 ROS 2 Humble 的四足机器人跟随工程，包含 YOLOv8n 视觉检测、ByteTrack 多目标关联、相机与激光雷达融合、跟随控制、速度平滑、安全监督、Gazebo 仿真、手势交互和网页控制台。
 
-**当前工作以 V1 验收为目标：稳定跟随可见目标、运动连续、停车可靠。持续稳定性仍未验收通过，不能将单元测试通过或短跑通过当作整体验收完成。当前没有连接 Go2 EDU 实机。**
+**V1 运动学与算法层的重复稳定性验收已通过：干净源码 `2252f38`、同一配置下，直线、曲线、走停各串行 3 次 × 60 秒，9/9 通过原条件，零碰撞。CHAMP 步态与实机不在本次通过范围，当前没有连接 Go2 EDU 实机。**
 
-- 开发分支：[`fix/v1-acceptance`](https://github.com/ZENGSZ27/go2-intelligent-tracking/tree/fix/v1-acceptance)。
-- 评审入口：[PR #1](https://github.com/ZENGSZ27/go2-intelligent-tracking/pull/1)，保持草稿状态。
+- 本轮独立诊断分支：`fix/v1-stability-independent`，仅本地保存，未推送、未修改 `main`。
+- 此前开发分支：[`fix/v1-acceptance`](https://github.com/ZENGSZ27/go2-intelligent-tracking/tree/fix/v1-acceptance)，历史评审入口：[PR #1](https://github.com/ZENGSZ27/go2-intelligent-tracking/pull/1)。
+- 本轮诊断、回归及失败记录：[独立稳定性工作记录](docs/V1_INDEPENDENT_STABILITY.md)。
 - 分项验收与实机准备：[V1 验收指南](docs/V1_ACCEPTANCE_GUIDE.md)。
 - 详细架构：[接口与架构规范](docs/ARCHITECTURE_SPEC.md)。
 - 环境、部署与外参标定：[部署和标定指南](docs/DEPLOYMENT_AND_CALIBRATION_GUIDE.md)。
 - 优化过程与失败实验：[V1 运动稳定性工作记录](docs/superpowers/plans/2026-12-08-v1-motion-stability.md)。
+
+本轮已消除新目标和 V1 规划输入等待下一个心跳周期的问题，并让安全节点收到新指令后立即执行全部安全检查；独立 50 Hz 看门狗仍保留。运动学执行端对上游已整形指令做有界跟随，保留速度、加速度和 jerk 限制，急停、超时和显式零速仍直接停车。
+
+`source scripts/env.sh sim` 现在默认使用本地 Fast DDS 大图像配置：64 MiB 共享内存段、4 MiB 消息上限，适配单帧 2,764,800 字节的 720p RGB 图像。UDP 限于 loopback，调用者已有 `FASTRTPS_DEFAULT_PROFILES_FILE` 时优先使用自选配置；real 模式不启用本工程的仿真配置。一次按图像原始时间戳对照的 60 秒诊断中，发布端与两个接收端均收到 1170 帧，原小段配置下的漏帧消失。
+
+最终全量构建为 14/14 包，回归为 235 条独立用例（244 个 colcon 检查），零错误、失败和跳过。修复包括新输入立即计算、运动学有界跟随、大图像 SHM 传输、点云去重和传感器时刻对齐，以及仅用于运动学仿真的质心测量噪声校准。Q 保持 1.5，未启用 Q=6；200 ms 门槛、速度与 jerk 包络、漏检停车、看门狗和急停保护保留。
+
+公开验收源码为 `2252f38`，生产代码和验收源码一致。九轮最终/执行端最长中断分别不超过 170.168/180.084 ms，全部零碰撞。脱敏报告见 [最终九轮结果](docs/V1_INDEPENDENT_STABILITY.md)，复现命令在 [reproduce.sh](go2_tests/results/v1_frozen_r04/reproduce.sh)。先前失败批次的原始日志仅在本地保留。
 
 ## 1. V1 到底验收什么
 

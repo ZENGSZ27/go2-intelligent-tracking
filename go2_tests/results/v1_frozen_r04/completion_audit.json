@@ -1,0 +1,96 @@
+{
+  "verified_at_utc": "2026-12-09T01:21:17.249908+00:00",
+  "accepted_source_commit": "8312a696abbeee51c9a32d4505901812bbed7d00",
+  "original_criteria_unchanged": true,
+  "raw_metric_collector_unchanged": true,
+  "safety_schema_current": true,
+  "full_unit_unique_cases": 235,
+  "colcon_checks": 244,
+  "stationary_hold_windows_without_restart": 8,
+  "approach_braking_tail_backend_ms": 187.037,
+  "physical_hardware_tested": false,
+  "rounds": [
+    {
+      "name": "v1_straight_tracking_run_1",
+      "command_interruption_ms": 159.507,
+      "backend_interruption_ms": 176.785,
+      "tracked_ratio": 0.999,
+      "collisions": 0
+    },
+    {
+      "name": "v1_curve_tracking_run_1",
+      "command_interruption_ms": 0.0,
+      "backend_interruption_ms": 0.0,
+      "tracked_ratio": 0.999,
+      "collisions": 0
+    },
+    {
+      "name": "v1_stop_and_go_tracking_run_1",
+      "command_interruption_ms": 170.168,
+      "backend_interruption_ms": 180.084,
+      "tracked_ratio": 0.999,
+      "collisions": 0
+    },
+    {
+      "name": "v1_straight_tracking_run_2",
+      "command_interruption_ms": 93.396,
+      "backend_interruption_ms": 101.045,
+      "tracked_ratio": 0.999,
+      "collisions": 0
+    },
+    {
+      "name": "v1_curve_tracking_run_2",
+      "command_interruption_ms": 0.0,
+      "backend_interruption_ms": 0.0,
+      "tracked_ratio": 0.999,
+      "collisions": 0
+    },
+    {
+      "name": "v1_stop_and_go_tracking_run_2",
+      "command_interruption_ms": 154.845,
+      "backend_interruption_ms": 174.507,
+      "tracked_ratio": 1.0,
+      "collisions": 0
+    },
+    {
+      "name": "v1_straight_tracking_run_3",
+      "command_interruption_ms": 137.928,
+      "backend_interruption_ms": 143.05,
+      "tracked_ratio": 0.999,
+      "collisions": 0
+    },
+    {
+      "name": "v1_curve_tracking_run_3",
+      "command_interruption_ms": 0.0,
+      "backend_interruption_ms": 0.0,
+      "tracked_ratio": 0.999,
+      "collisions": 0
+    },
+    {
+      "name": "v1_stop_and_go_tracking_run_3",
+      "command_interruption_ms": 161.61,
+      "backend_interruption_ms": 152.307,
+      "tracked_ratio": 0.999,
+      "collisions": 0
+    }
+  ],
+  "published_source_commit": "2252f38bd4f89703cc0c5d3c68a93e6119f7ddd9",
+  "source_equivalence": "Git tree entries match the original verified source outside README.md, docs/, and go2_tests/results/.",
+  "same_source_build_packages": [
+    "go2_behavior",
+    "go2_bringup",
+    "go2_control",
+    "go2_dashboard",
+    "go2_description",
+    "go2_driver",
+    "go2_fusion",
+    "go2_interaction",
+    "go2_interfaces",
+    "go2_navigation",
+    "go2_perception",
+    "go2_safety",
+    "go2_simulation",
+    "go2_tests"
+  ],
+  "scope": "Gazebo kinematic only; this public report omits raw workstation logs and installation paths."
+}
