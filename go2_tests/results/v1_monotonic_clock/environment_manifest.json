@@ -1,0 +1,13 @@
+{
+  "source_commit": "64ddf24",
+  "source_dirty": true,
+  "monotonic_gazebo_clock": true,
+  "libc_clocks_modified": false,
+  "hardware_connected": false,
+  "odom_max_gap_ms": 64.988,
+  "scoped_preload_verified": {
+    "behavior_manager": false,
+    "gzserver": true
+  },
+  "note": "First clock-fix experiment before final constructor review correction; report remains FAIL. Supplemental clock sampler covered only part of run and observed no >100 ms realtime corrections in that interval."
+}

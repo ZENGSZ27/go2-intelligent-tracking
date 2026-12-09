@@ -16,6 +16,7 @@ from go2_perception.coco_classes import (
 from go2_perception.geometry import (
     CameraIntrinsics,
     bbox_to_bearing,
+    bbox_iou,
     clamp_bbox,
     intrinsics_from_defaults,
 )
@@ -46,6 +47,8 @@ class PerceptionConfig:
 
     tracker_config: str = 'config/bytetrack_go2.yaml'
     use_ultralytics_tracker: bool = True
+    short_gap_reassociation_sec: float = 0.0
+    enable_padded_redetection: bool = False
     track_high_thresh: float = 0.45
     track_low_thresh: float = 0.15
     new_track_thresh: float = 0.50
@@ -142,6 +145,7 @@ def _create_simple_bytetrack(cfg: PerceptionConfig) -> SimpleByteTracker:
         new_track_thresh=cfg.new_track_thresh,
         track_buffer=cfg.track_buffer,
         match_thresh=cfg.match_thresh,
+        short_gap_reassociation_sec=cfg.short_gap_reassociation_sec,
     )
 
 
@@ -202,6 +206,16 @@ class PyTorchUltralyticsBackend(DetectorTrackerBackend):
         self._class_ids, self._id_to_name = resolve_target_class_ids(cfg.target_classes, model_names)
         self._tracker_yaml = os.path.expanduser(cfg.tracker_config)
         self._simple_tracker = None if cfg.use_ultralytics_tracker else _create_simple_bytetrack(cfg)
+        self._short_gap_tracker = None
+        if cfg.use_ultralytics_tracker and cfg.short_gap_reassociation_sec > 0.0:
+            from types import SimpleNamespace
+            import yaml
+            from ultralytics.trackers.byte_tracker import BYTETracker
+            from go2_perception.short_gap_tracker import ShortGapByteTracker
+            with open(self._tracker_yaml, encoding='utf-8') as stream:
+                options = yaml.safe_load(stream)
+            self._short_gap_tracker = ShortGapByteTracker(
+                BYTETracker(SimpleNamespace(**options)), cfg.short_gap_reassociation_sec)
         self._infer_conf = min(float(cfg.conf_thresh), float(cfg.low_conf_thresh))
 
     def detect_and_track(self, frame_bgr: np.ndarray) -> List[TrackedDetection]:
@@ -216,6 +230,30 @@ class PyTorchUltralyticsBackend(DetectorTrackerBackend):
         }
         if self._use_half:
             kwargs['half'] = True
+
+        if self._short_gap_tracker is not None:
+            results = self._model.predict(**kwargs)
+            if not results:
+                return []
+            detections = results[0].boxes.cpu().numpy()
+            added = False
+            if self.cfg.enable_padded_redetection:
+                from ultralytics.engine.results import Boxes
+                from go2_perception.padded_redetection import padded_redetection
+                def infer_padded(padded):
+                    return self._model.predict(**{**kwargs, 'source': padded})[0].boxes.data.cpu().numpy()
+                data, added = padded_redetection(
+                    frame_bgr, detections.data, self._short_gap_tracker.recent_targets(),
+                    infer_padded, min_score=self.cfg.conf_thresh)
+                if added:
+                    detections = Boxes(data, orig_shape=frame_bgr.shape[:2])
+            tracks = self._short_gap_tracker.update(detections, frame_bgr, allow_new_tracks=not added)
+            return [TrackedDetection(
+                track_id=int(row[4]), class_id=int(row[6]),
+                class_name=self._id_to_name.get(int(row[6]), str(int(row[6]))),
+                confidence=float(row[5]),
+                bbox=tuple(float(v) for v in detections.xyxy[int(row[-1])]),
+            ) for row in tracks]
 
         if self._simple_tracker is None:
             results = self._model.track(
@@ -443,6 +481,9 @@ def create_backend(
 ) -> DetectorTrackerBackend:
     """Instantiate configured detector+tracker backend with optional mock fallback."""
     kind = str(cfg.backend).strip().lower()
+    if cfg.enable_padded_redetection and (kind != 'pytorch' or
+            not cfg.use_ultralytics_tracker or cfg.short_gap_reassociation_sec <= 0.0):
+        raise ValueError('Padded redetection requires PyTorch native ByteTrack with short-gap association')
     if kind == 'mock':
         return MockDetectorBackend(cfg, detector_fn=mock_detector_fn)
 
@@ -480,6 +521,7 @@ class PerceptionPipeline:
         self._allowed_classes = {
             normalize_class_name(c) for c in cfg.target_classes if normalize_class_name(c) not in ('', '*', 'all')
         }
+        self._recent_tracks = {}
         if cfg.warmup_on_start and self.backend.backend_name != 'mock':
             self.backend.warmup(cfg.default_width, cfg.default_height)
 
@@ -497,15 +539,27 @@ class PerceptionPipeline:
         cam = intrinsics or intrinsics_from_defaults(img_w, img_h, self.cfg.default_hfov_rad)
 
         tracked = self.backend.detect_and_track(frame_bgr)
+        self._recent_tracks = {
+            track_id: previous for track_id, previous in self._recent_tracks.items()
+            if 0.0 <= now_sec - previous[0] <= 0.35
+        }
         filtered: List[TrackedDetection] = []
         for det in tracked:
-            if det.confidence < self.cfg.conf_thresh:
-                continue
             if self._allowed_classes and normalize_class_name(det.class_name) not in self._allowed_classes:
                 continue
             clamped = clamp_bbox(det.bbox, img_w, img_h, min_size=2.0)
             if clamped is None:
                 continue
+            if det.confidence < self.cfg.conf_thresh:
+                previous = self._recent_tracks.get(det.track_id)
+                # ByteTrack's second association stage returns CURRENT low-score
+                # measurements. Preserve a recently verified, overlapping identity;
+                # never fill an empty frame or start a new weak detection.
+                if (det.confidence < self.cfg.low_conf_thresh or previous is None
+                        or previous[2] != det.class_name
+                        or bbox_iou(previous[1], clamped) < 0.30):
+                    continue
+            self._recent_tracks[det.track_id] = (now_sec, clamped, det.class_name)
             filtered.append(TrackedDetection(
                 track_id=det.track_id,
                 class_id=det.class_id,

@@ -2,6 +2,7 @@
 
 import os
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -23,6 +24,27 @@ def _has_ultralytics_gpu() -> bool:
         return bool(torch.cuda.is_available()) and os.path.exists(WEIGHTS_PT)
     except ImportError:
         return False
+
+
+@pytest.mark.skipif(not _has_ultralytics_gpu(), reason='Requires CUDA and YOLOv8n weights')
+def test_padded_redetection_uses_current_pixels_and_preserves_native_id():
+    import cv2
+    cfg = PerceptionConfig(backend='pytorch', model_path=WEIGHTS_PT, device='cuda:0',
+        warmup_on_start=False, tracker_config=BYTETRACK_YAML,
+        short_gap_reassociation_sec=.2, enable_padded_redetection=True)
+    pipeline = PerceptionPipeline(cfg)
+    root = Path(__file__).resolve().parents[2] / 'go2_tests/results/v1_visual_loss_probe'
+    seed = cv2.imread(str(root/'seed_frame.jpg'))
+    weak = cv2.imread(str(root/'weak_frame.jpg'))
+    assert seed is not None and weak is not None
+    for _ in range(2):
+        seeded = pipeline.backend.detect_and_track(seed)
+    assert len(seeded) == 1
+    recovered = pipeline.backend.detect_and_track(weak)
+    assert len(recovered) == 1
+    assert recovered[0].track_id == seeded[0].track_id
+    assert recovered[0].confidence >= .35
+    assert pipeline.backend.detect_and_track(np.zeros_like(weak)) == []
 
 
 @pytest.mark.skipif(not _has_ultralytics_gpu(), reason='Requires ~/go2_tracking_venv with CUDA + yolov8n.pt')
@@ -195,14 +217,23 @@ def test_ros2_yolo_bytetrack_node_gpu_pubsub():
         img_msg = bgr_to_ros_image(img, header=hdr, msg_cls=Image)
 
         deadline = time.monotonic() + 6.0
+        next_frame = time.monotonic()
         while time.monotonic() < deadline and (
             not any(len(m.targets) >= 2 for m in received_dets) or not received_dbg
         ):
-            img_pub.publish(img_msg)
-            executor.spin_once(timeout_sec=0.05)
+            # Match the physical camera's 20 FPS instead of publishing a 720p
+            # image on every ready callback (hundreds of FPS, starving the worker).
+            now = time.monotonic()
+            if now >= next_frame:
+                img_pub.publish(img_msg)
+                next_frame = now + 0.05
+            executor.spin_once(timeout_sec=0.005)
 
         non_empty = [m for m in received_dets if len(m.targets) >= 2]
-        assert len(non_empty) >= 1
+        assert len(non_empty) >= 1, (
+            f'buffer={node._frame_buffer.stats()} expired_results={node._expired_result_count} '
+            f'published={len(received_dets)} worker_alive={node._worker.is_alive()} '
+            f'infer_ms={node._perf.avg_inference_ms:.1f}')
         latest = non_empty[-1]
         assert latest.header.stamp.sec == 77
         assert all(t.class_name == 'person' for t in latest.targets)

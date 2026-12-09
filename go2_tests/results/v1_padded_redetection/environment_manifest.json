@@ -1,0 +1,8 @@
+{
+  "source_commit": "82da51b",
+  "source_dirty": true,
+  "enable_padded_redetection": true,
+  "default_configuration_adopted": false,
+  "hardware_connected": false,
+  "note": "Experiment passed coverage and latency gates but still failed sustained motion; do not publish as stable."
+}

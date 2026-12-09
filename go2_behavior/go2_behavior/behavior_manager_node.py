@@ -6,6 +6,7 @@ import math
 from typing import List, Optional
 
 import rclpy
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 
@@ -83,6 +84,8 @@ class BehaviorManagerNode(Node):
         self.supervisor = BehaviorSupervisor(cfg)
         self._last_logged_state: Optional[int] = None
         self._last_logged_id: Optional[int] = None
+        self._last_safety_estop = False
+        self._last_safety_estop_generation = None
 
         qos_perception = QoSProfile(
             reliability=ReliabilityPolicy.RELIABLE,
@@ -131,7 +134,10 @@ class BehaviorManagerNode(Node):
         )
 
         period = 1.0 / max(1.0, float(cfg.tick_hz))
-        self._timer = self.create_timer(period, self._on_timer)
+        # Heartbeats share the control/watchdog steady-time scheduling domain.
+        # _now_sec() still uses ROS time for the FSM and sensor timestamps.
+        self._timer = self.create_timer(
+            period, self._on_timer, clock=Clock(clock_type=ClockType.STEADY_TIME))
         self.get_logger().info(
             f'BehaviorManagerNode started @ {cfg.tick_hz:.1f} Hz '
             f'(auto_lock_on_start={cfg.auto_lock_on_start}, '
@@ -145,6 +151,8 @@ class BehaviorManagerNode(Node):
         self.declare_parameter('tick_hz', defaults.tick_hz)
         self.declare_parameter('default_target_class', defaults.default_target_class)
         self.declare_parameter('auto_lock_on_start', defaults.auto_lock_on_start)
+        self.declare_parameter('enable_target_recovery', defaults.enable_target_recovery)
+        self.declare_parameter('v1_detection_grace_sec', defaults.v1_detection_grace_sec)
         self.declare_parameter('detection_stale_sec', defaults.detection_stale_sec)
         self.declare_parameter('occlusion_enter_sec', defaults.occlusion_enter_sec)
         self.declare_parameter('occlusion_predict_sec', defaults.occlusion_predict_sec)
@@ -205,6 +213,8 @@ class BehaviorManagerNode(Node):
             tick_hz=float(self.get_parameter('tick_hz').value),
             default_target_class=str(self.get_parameter('default_target_class').value),
             auto_lock_on_start=bool(self.get_parameter('auto_lock_on_start').value),
+            enable_target_recovery=bool(self.get_parameter('enable_target_recovery').value),
+            v1_detection_grace_sec=float(self.get_parameter('v1_detection_grace_sec').value),
             detection_stale_sec=float(self.get_parameter('detection_stale_sec').value),
             occlusion_enter_sec=float(self.get_parameter('occlusion_enter_sec').value),
             occlusion_predict_sec=float(self.get_parameter('occlusion_predict_sec').value),
@@ -242,7 +252,8 @@ class BehaviorManagerNode(Node):
     def _on_detections(self, msg: TargetArray) -> None:
         now = self._now_sec()
         records: List[TargetRecord] = [_msg_to_target_record(t, now) for t in msg.targets]
-        self.supervisor.on_detections(records, now)
+        if self.supervisor.on_detections(records, now):
+            self._on_timer()
 
     def _on_fused_target(self, msg: TargetState) -> None:
         now = self._now_sec()
@@ -272,6 +283,7 @@ class BehaviorManagerNode(Node):
         self.supervisor.on_safety_status(
             SafetyRecord(
                 estop_active=bool(msg.estop_active),
+                estop_generation=int(msg.estop_generation),
                 safe_to_move=bool(msg.safe_to_move),
                 risk_level=int(msg.risk_level),
                 min_obstacle_distance=float(msg.min_obstacle_distance),
@@ -285,6 +297,11 @@ class BehaviorManagerNode(Node):
             ),
             now,
         )
+        if (self._last_safety_estop != bool(msg.estop_active)
+                or self._last_safety_estop_generation != msg.estop_generation):
+            self._last_safety_estop = bool(msg.estop_active)
+            self._last_safety_estop_generation = msg.estop_generation
+            self._on_timer()
 
     def _on_odom(self, msg: Odometry) -> None:
         now = self._now_sec()

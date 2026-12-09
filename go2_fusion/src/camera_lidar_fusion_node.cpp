@@ -1,6 +1,10 @@
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <deque>
+#include <fstream>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <sstream>
@@ -12,6 +16,7 @@
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "go2_fusion/camera_lidar_fusion.hpp"
 #include "go2_fusion/kalman_tracker.hpp"
+#include "go2_fusion/pose_history.hpp"
 #include "go2_interfaces/msg/behavior_state.hpp"
 #include "go2_interfaces/msg/target_array.hpp"
 #include "go2_interfaces/msg/target_state.hpp"
@@ -138,6 +143,18 @@ class CameraLidarFusionNode : public rclcpp::Node {
         detections_topic_, reliable_depth5,
         std::bind(&CameraLidarFusionNode::detectionsCallback, this, std::placeholders::_1));
 
+    // Read-only diagnostic; disabled unless an explicit output path is supplied.
+    if (const char* trace_path = std::getenv("GO2_FUSION_TRACE")) {
+      fusion_trace_.open(trace_path, std::ios::app);
+      fusion_trace_ << std::setprecision(17);
+      if (fusion_trace_.is_open() && fusion_trace_.tellp() == 0) {
+        fusion_trace_ << "begin_mono,end_mono,image_stamp,cloud_stamp,callback_ros_time,"
+                         "track_id,matched,accepted,odom_active,odom_stamp,odom_x,odom_y,"
+                         "odom_yaw,odom_vx,odom_vy,odom_wz,meas_base_x,meas_base_y,"
+                         "meas_world_x,meas_world_y,kf_x,kf_y,kf_vx,kf_vy,kf_last_meas,inliers\n";
+      }
+    }
+
     RCLCPP_INFO(
         get_logger(),
         "camera_lidar_fusion_node started: detections=%s, lidar=%s, cam_info=%s -> %s",
@@ -174,6 +191,15 @@ class CameraLidarFusionNode : public rclcpp::Node {
     odom_yaw_ = quatToYaw(msg->pose.pose.orientation);
     last_odom_wall_sec_ = this->now().seconds();
     has_odom_ = true;
+    odom_history_.add({msg->header.stamp.sec + msg->header.stamp.nanosec * 1e-9,
+                       odom_x_, odom_y_, odom_yaw_, msg->twist.twist.linear.x,
+                       msg->twist.twist.linear.y, msg->twist.twist.angular.z});
+    if (fusion_trace_.is_open()) {
+      trace_odom_stamp_ = msg->header.stamp.sec + msg->header.stamp.nanosec * 1e-9;
+      trace_odom_vx_ = msg->twist.twist.linear.x;
+      trace_odom_vy_ = msg->twist.twist.linear.y;
+      trace_odom_wz_ = msg->twist.twist.angular.z;
+    }
   }
 
   void behaviorCallback(const go2_interfaces::msg::BehaviorState::ConstSharedPtr msg) {
@@ -258,10 +284,16 @@ class CameraLidarFusionNode : public rclcpp::Node {
   }
 
   void detectionsCallback(const go2_interfaces::msg::TargetArray::ConstSharedPtr msg) {
+    const auto monotonic = []() {
+      return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+    const double trace_begin = fusion_trace_.is_open() ? monotonic() : 0.0;
     const double det_stamp_sec = rclcpp::Time(msg->header.stamp).seconds();
     const double now_sec = (det_stamp_sec > 0.0) ? det_stamp_sec : this->now().seconds();
     const double wall_now = this->now().seconds();
     const bool odom_active = useOdomFilter(wall_now);
+    const auto image_pose = odom_active ? odom_history_.sample(now_sec) :
+                                         std::optional<TimedPose2D>{};
 
     kalman_bank_.pruneStale(now_sec);
 
@@ -278,6 +310,8 @@ class CameraLidarFusionNode : public rclcpp::Node {
     bool lidar_synced = false;
     double sync_dt = 0.0;
     const CachedCloud* sync_cloud = findClosestCloud(now_sec, sync_dt);
+    const auto cloud_pose = odom_active && sync_cloud ?
+        odom_history_.sample(sync_cloud->stamp_sec) : std::optional<TimedPose2D>{};
     if (has_cam_info_ && sync_cloud != nullptr) {
       RigidTransform3D T_cam_lidar, T_base_lidar;
       const bool ok_cam = lookupTransformWithFallback(
@@ -342,16 +376,16 @@ class CameraLidarFusionNode : public rclcpp::Node {
       PriorTargetState prior;
       double kf_bearing = visual_bearing;
       if (kf.initialized() && kf.measCount() >= 2 &&
+          (!odom_active || image_pose) &&
           (now_sec - kf.lastMeasSec()) <= kalman_prior_max_age_sec_) {
-        kf.predictTo(now_sec);
-        const KalmanState2D pst = kf.state(now_sec);
+        const KalmanState2D pst = kf.projectState(now_sec);
         double px = pst.x;
         double py = pst.y;
         if (odom_active) {
-          const double c = std::cos(odom_yaw_);
-          const double s = std::sin(odom_yaw_);
-          const double dx = pst.x - odom_x_;
-          const double dy = pst.y - odom_y_;
+          const double c = std::cos(image_pose->yaw);
+          const double s = std::sin(image_pose->yaw);
+          const double dx = pst.x - image_pose->x;
+          const double dy = pst.y - image_pose->y;
           px = dx * c + dy * s;
           py = -dx * s + dy * c;
         }
@@ -381,34 +415,53 @@ class CameraLidarFusionNode : public rclcpp::Node {
       }
 
       bool kalman_accepted = false;
-      if (match.matched) {
+      double trace_meas_x = std::numeric_limits<double>::quiet_NaN();
+      double trace_meas_y = std::numeric_limits<double>::quiet_NaN();
+      if (match.matched && sync_cloud && (!odom_active || cloud_pose)) {
         double meas_x = match.position_base.x();
         double meas_y = match.position_base.y();
         const double meas_z = match.position_base.z();
         if (odom_active) {
-          const double c = std::cos(odom_yaw_);
-          const double s = std::sin(odom_yaw_);
-          const double ox = odom_x_ + meas_x * c - meas_y * s;
-          const double oy = odom_y_ + meas_x * s + meas_y * c;
+          const double c = std::cos(cloud_pose->yaw);
+          const double s = std::sin(cloud_pose->yaw);
+          const double ox = cloud_pose->x + meas_x * c - meas_y * s;
+          const double oy = cloud_pose->y + meas_x * s + meas_y * c;
           meas_x = ox;
           meas_y = oy;
         }
-        kalman_accepted = kf.update(meas_x, meas_y, meas_z, now_sec);
-      } else if (kf.initialized()) {
-        kf.predictTo(now_sec);
+        trace_meas_x = meas_x;
+        trace_meas_y = meas_y;
+        kalman_accepted = kf.update(meas_x, meas_y, meas_z, sync_cloud->stamp_sec);
       }
 
-      if (kalman_accepted || kf.canBridgeMiss(now_sec)) {
-        const KalmanState2D st = kf.state(now_sec);
+      const auto projected_state = kf.projectState(now_sec);
+      if (fusion_trace_.is_open()) {
+        const auto& state = projected_state;
+        fusion_trace_ << trace_begin << ',' << monotonic() << ',' << now_sec << ','
+                      << (sync_cloud ? sync_cloud->stamp_sec : -1.0) << ',' << wall_now << ','
+                      << det.target_id << ',' << match.matched << ',' << kalman_accepted << ','
+                      << odom_active << ',' << trace_odom_stamp_ << ',' << odom_x_ << ','
+                      << odom_y_ << ',' << odom_yaw_ << ',' << trace_odom_vx_ << ','
+                      << trace_odom_vy_ << ',' << trace_odom_wz_ << ','
+                      << match.position_base.x() << ',' << match.position_base.y() << ','
+                      << trace_meas_x << ',' << trace_meas_y << ',' << state.x << ',' << state.y << ','
+                      << state.vx << ',' << state.vy << ',' << kf.lastMeasSec() << ','
+                      << match.inlier_point_count << '\n';
+        fusion_trace_.flush();
+      }
+
+      if (projected_state.valid && (!odom_active || image_pose) &&
+          (kalman_accepted || kf.canBridgeMiss(now_sec))) {
+        const KalmanState2D& st = projected_state;
         double bx = st.x;
         double by = st.y;
         double bvx = st.vx;
         double bvy = st.vy;
         if (odom_active) {
-          const double c = std::cos(odom_yaw_);
-          const double s = std::sin(odom_yaw_);
-          const double dx = st.x - odom_x_;
-          const double dy = st.y - odom_y_;
+          const double c = std::cos(image_pose->yaw);
+          const double s = std::sin(image_pose->yaw);
+          const double dx = st.x - image_pose->x;
+          const double dy = st.y - image_pose->y;
           bx = dx * c + dy * s;
           by = -dx * s + dy * c;
           bvx = st.vx * c + st.vy * s;
@@ -608,6 +661,12 @@ class CameraLidarFusionNode : public rclcpp::Node {
   CameraIntrinsics cam_intrinsics_;
   bool has_cam_info_{false};
   double odom_x_{0.0};
+  std::ofstream fusion_trace_;
+  PoseHistory2D odom_history_;
+  double trace_odom_stamp_{0.0};
+  double trace_odom_vx_{0.0};
+  double trace_odom_vy_{0.0};
+  double trace_odom_wz_{0.0};
   double odom_y_{0.0};
   double odom_yaw_{0.0};
   double last_odom_wall_sec_{0.0};

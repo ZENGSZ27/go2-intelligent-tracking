@@ -1,9 +1,60 @@
 """Unit tests for SimpleByteTracker two-stage association, LatestFrameBuffer, and PerformanceTracker."""
 
 import math
+import time
+import pytest
 
 from go2_perception.bytetrack import RawDetection, SimpleByteTracker
 from go2_perception.frame_buffer import LatestFrameBuffer, PerformanceTracker
+
+
+def test_fresh_low_score_measurement_rejoins_same_track_after_one_missing_frame(monkeypatch):
+    clock = [10.0]
+    monkeypatch.setattr(time, 'monotonic', lambda: clock[0])
+    tracker = SimpleByteTracker(short_gap_reassociation_sec=.20)
+    strong = RawDetection((100, 100, 180, 300), .85, 0, 'person')
+    weak = RawDetection((105, 100, 185, 300), .30, 0, 'person')
+    assert tracker.update([strong])[0].track_id == 1
+    clock[0] = 10.05
+    assert tracker.update([]) == []  # Never publish a predicted box.
+    clock[0] = 10.12
+    output = tracker.update([weak])
+    assert len(output) == 1
+    assert output[0].track_id == 1
+    assert output[0].confidence == .30
+    assert output[0].bbox == weak.bbox
+
+
+@pytest.mark.parametrize('elapsed,confidence,bbox,class_id', [
+    (.201, .30, (105, 100, 185, 300), 0),  # Expired in wall time, not frame count.
+    (.10, .30, (400, 100, 480, 300), 0),   # Another location.
+    (.10, .30, (105, 100, 185, 300), 1),   # Another class.
+    (.10, .10, (105, 100, 185, 300), 0),   # Below detector low threshold.
+])
+def test_short_gap_reassociation_rejects_expired_or_unrelated_measurements(
+        monkeypatch, elapsed, confidence, bbox, class_id):
+    clock = [10.0]
+    monkeypatch.setattr(time, 'monotonic', lambda: clock[0])
+    tracker = SimpleByteTracker(short_gap_reassociation_sec=.20)
+    assert tracker.update([RawDetection((100, 100, 180, 300), .85, 0, 'person')])
+    clock[0] = 10.05
+    assert tracker.update([]) == []
+    clock[0] = 10.05 + elapsed / 2
+    assert tracker.update([]) == []  # Further missing frames must not extend grace.
+    clock[0] = 10.05 + elapsed
+    assert tracker.update([RawDetection(bbox, confidence, class_id, 'person')]) == []
+
+
+def test_weak_measurements_do_not_create_tracks_or_enable_default_reassociation(monkeypatch):
+    clock = [10.0]
+    monkeypatch.setattr(time, 'monotonic', lambda: clock[0])
+    tracker = SimpleByteTracker()  # Non-V1 behavior stays unchanged.
+    weak = RawDetection((100, 100, 180, 300), .30, 0, 'person')
+    assert tracker.update([weak]) == []
+    assert tracker.update([RawDetection(weak.bbox, .85, 0, 'person')])
+    assert tracker.update([]) == []
+    clock[0] += .1
+    assert tracker.update([weak]) == []
 
 
 def test_latest_frame_buffer_drops_overwritten_and_stale_frames():

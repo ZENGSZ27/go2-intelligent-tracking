@@ -1,6 +1,6 @@
 """Pure safety arbitration logic for Go2 EDU intelligent tracking.
 
-Implements E-stop latch with fresh-command release requirement, 200 ms command
+Implements E-stop latch with fresh-zero-command release barrier, 200 ms command
 watchdog, 500 ms /scan freshness watchdog, directional hysteresis slowdown/stop
 cones, omnidirectional emergency stop, LiDAR fusion fallback awareness, and
 strict NaN/Inf rejection.
@@ -114,6 +114,19 @@ def _update_hysteresis_latch(
     return dist_m < trigger_m
 
 
+def is_valid_scan(ranges, angle_min, angle_increment, range_min, range_max) -> bool:
+    """Reject unusable scans; +inf is a legitimate no-return measurement."""
+    if not ranges or not all(math.isfinite(v) for v in
+                             (angle_min, angle_increment, range_min, range_max)):
+        return False
+    if abs(angle_increment) < 1e-9 or range_min < 0.0 or range_max <= range_min:
+        return False
+    if not math.isfinite(angle_min + (len(ranges) - 1) * angle_increment):
+        return False
+    return any(r == math.inf or (math.isfinite(r) and range_min <= r <= range_max)
+               for r in ranges)
+
+
 def compute_scan_metrics(
     ranges: Sequence[float],
     angle_min: float,
@@ -134,7 +147,7 @@ def compute_scan_metrics(
     ceil_m = range_max if (math.isfinite(range_max) and range_max > floor_m) else math.inf
 
     for i, r in enumerate(ranges):
-        if not math.isfinite(r) or r <= floor_m or r >= ceil_m:
+        if not math.isfinite(r) or r < floor_m or r <= cfg.scan_noise_floor_m or r > ceil_m:
             continue
         ang = _wrap_angle(angle_min + i * angle_increment)
         if r < metrics.omni_min_m:
@@ -229,7 +242,10 @@ class SafetySupervisorLogic:
             not self._estop_active
             and self._await_fresh_cmd_after_estop
             and now_mono > self._estop_release_mono
+            and self._last_cmd == (0.0, 0.0, 0.0)
         ):
+            # Wait for the upstream stop to propagate before accepting motion;
+            # a fresh nonzero command may still reflect its pre-E-stop state.
             self._await_fresh_cmd_after_estop = False
         return True
 
@@ -398,6 +414,10 @@ class SafetySupervisorLogic:
                 lidar_fusion_fallback=fusion_fallback,
                 active_reason=reason,
             )
+
+        # An explicit stop must not acquire a second slew tail after the smoother.
+        if self._last_cmd == (0.0, 0.0, 0.0):
+            self.reset_velocity()
 
         # 5. Active command processing: bounds, directional stop cones, slowdown, slew.
         raw_vx, raw_vy, raw_wz = self._last_cmd

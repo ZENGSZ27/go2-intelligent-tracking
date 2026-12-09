@@ -1,6 +1,8 @@
 import math
 import time
 
+import pytest
+
 from geometry_msgs.msg import Twist
 from go2_interfaces.msg import SafetyStatus, TargetState
 from go2_interfaces.srv import SafetyEstop
@@ -41,6 +43,94 @@ def _make_isolated_supervisor():
     ]
     rclpy.init(args=args)
     return SafetySupervisorNode()
+
+
+def test_estop_generation_remains_visible_after_release():
+    from types import SimpleNamespace
+    sup = _make_isolated_supervisor()
+    statuses = []
+    sup.status_pub = SimpleNamespace(publish=statuses.append)
+    try:
+        sup._estop_srv_cb(SafetyEstop.Request(engage=True), SafetyEstop.Response())
+        sup._estop_srv_cb(SafetyEstop.Request(engage=False), SafetyEstop.Response())
+        sup._last_status_mono = 0.0  # Advance past status throttling without sleeping.
+        sup._control_loop()
+        assert [message.estop_active for message in statuses] == [True, False, False]
+        assert [message.estop_generation for message in statuses] == [1, 1, 1]
+    finally:
+        sup.destroy_node()
+        rclpy.shutdown()
+
+
+def test_fresh_command_is_checked_and_published_without_waiting_for_timer(monkeypatch):
+    from types import SimpleNamespace
+    import go2_safety.safety_supervisor_node as module
+    sup = _make_isolated_supervisor()
+    commands = []
+    sup.cmd_pub = SimpleNamespace(publish=commands.append)
+    clock = [10.0]
+    monkeypatch.setattr(module.time, 'monotonic', lambda: clock[0])
+    sup._last_step_mono = clock[0] - .02
+    clear = LaserScan(angle_min=-.5, angle_increment=.1,
+                      range_min=.15, range_max=15., ranges=[10.] * 10)
+    moving = Twist()
+    moving.linear.x = .1
+    try:
+        sup._scan_cb(clear)
+        sup._cmd_cb(moving)
+        assert commands and commands[-1].linear.x > 0, 'Fresh command waited for timer'
+        # Fresh commands never excuse stale sensors on the event path.
+        clock[0] += .501
+        sup._cmd_cb(moving)
+        assert commands[-1].linear.x == 0
+        sup._scan_cb(clear)
+        clock[0] += .02
+        sup._cmd_cb(moving)
+        assert commands[-1].linear.x > 0
+        # The independent heartbeat still enforces the original 200 ms expiry.
+        clock[0] += .201
+        sup._control_loop()
+        assert commands[-1].linear.x == 0
+        sup._estop_srv_cb(SafetyEstop.Request(engage=True), SafetyEstop.Response())
+        clock[0] += .02
+        sup._scan_cb(clear)
+        sup._cmd_cb(moving)
+        assert commands[-1].linear.x == 0
+    finally:
+        sup.destroy_node()
+        rclpy.shutdown()
+
+
+@pytest.mark.parametrize('ranges,increment', [([], 0.1), ([math.nan] * 10, 0.1),
+                                            ([2.0] * 10, 0.0), ([0.0] * 10, 0.1)])
+def test_invalid_scan_does_not_refresh_watchdog_or_replace_obstacle(ranges, increment):
+    sup = _make_isolated_supervisor()
+    try:
+        valid = LaserScan(angle_min=-0.5, angle_increment=0.1,
+                          range_min=0.15, range_max=15.0, ranges=[0.3] * 10)
+        sup._scan_cb(valid)
+        previous_time = sup._scan_mono
+        previous_metrics = sup._scan_metrics
+        sup._scan_cb(LaserScan(angle_min=-0.5, angle_increment=increment,
+                               range_min=0.15, range_max=15.0, ranges=ranges))
+        assert sup._scan_mono == previous_time
+        assert sup._scan_metrics is previous_metrics
+        assert sup._scan_metrics.front_min_m < 0.46
+    finally:
+        sup.destroy_node()
+        rclpy.shutdown()
+
+
+def test_clear_inf_scan_with_negative_increment_is_valid():
+    sup = _make_isolated_supervisor()
+    try:
+        sup._scan_cb(LaserScan(angle_min=0.5, angle_increment=-0.1,
+                               range_min=0.15, range_max=15.0, ranges=[math.inf] * 10))
+        assert sup._has_scan
+        assert math.isinf(sup._scan_metrics.omni_min_m)
+    finally:
+        sup.destroy_node()
+        rclpy.shutdown()
 
 
 def test_safety_supervisor_ros_watchdogs_estop_and_nan():
@@ -169,6 +259,13 @@ def test_safety_supervisor_ros_watchdogs_estop_and_nan():
             time.sleep(0.015)
         assert latest_cmd[-1].linear.x == 0.0
         assert latest_status[-1].cmd_timeout is True
+
+        # A fresh zero acknowledges the upstream stop; only then may new motion resume.
+        assert _spin_until(
+            executor,
+            lambda: not latest_status[-1].cmd_timeout and latest_cmd[-1].linear.x == 0.0,
+            on_tick=lambda: (pub_clear_scan(), pub_cmd(0.0)),
+        )
 
         # Fresh command resumes + fusion fallback detection
         tgt = TargetState()

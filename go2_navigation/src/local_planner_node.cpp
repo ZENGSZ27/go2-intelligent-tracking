@@ -227,6 +227,11 @@ class LocalPlannerNode : public rclcpp::Node {
     desired_cmd_.wz = msg->angular.z;
     last_cmd_mono_ = monoSec();
     has_cmd_ = true;
+    // V1 is a guarded command filter, not a trajectory search. Re-evaluate its
+    // complete scan/behavior/freshness gates on new input as well as heartbeat.
+    if (planner_mode_ == PlannerMode::V1_SAFETY_ZONE) {
+      controlLoop();
+    }
   }
 
   void nav2CmdCallback(const geometry_msgs::msg::Twist::ConstSharedPtr msg) {

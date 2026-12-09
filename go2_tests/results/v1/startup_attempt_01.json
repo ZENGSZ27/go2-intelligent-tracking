@@ -1,0 +1,97 @@
+{
+  "generated_at_utc": "2026-12-08T04:24:22.763990+00:00",
+  "environment": {
+    "os": "Ubuntu 22.04 WSL2",
+    "rmw": "rmw_fastrtps_cpp",
+    "ros_domain_id": "94",
+    "profile": "V1",
+    "planner_mode": "v1_safety_zone",
+    "target_recovery": false,
+    "perception_backend": "pytorch",
+    "sim_mode": "quadruped",
+    "git_commit": "588c70b86a14253c006619871a1d133ffffdd9bd",
+    "source_dirty": false,
+    "physical_hardware_tested": false,
+    "camera_note": "Headless software-rendered camera; 8 FPS is this simulation gate, not the real-camera performance target."
+  },
+  "summary": {
+    "total_scenarios": 2,
+    "passed": 1,
+    "failed": 1,
+    "all_passed": false
+  },
+  "scenarios": [
+    {
+      "name": "v1_straight_tracking",
+      "passed": false,
+      "summary": "Simulation stack readiness timeout; counts={'camera': 0, 'scan': 0, 'odom': 0, 'target_gt': 0, 'obstacles_gt': 0, 'detections': 0, 'target': 0, 'predicted': 0, 'behavior': 0, 'safety': 0, 'gesture': 0, 'control_cmd': 38, 'cmd_vel': 0, 'dashboard_metrics': 0, 'nav_status': 12, 'sport_status': 0}",
+      "assertions": {
+        "scenario_completed": false
+      }
+    },
+    {
+      "name": "v1_curve_tracking",
+      "passed": true,
+      "assertions": {
+        "full_15s_simulation_window": true,
+        "samples_ge_500": true,
+        "camera_and_fused_targets_present": true,
+        "headless_visual_fps_ge_8": true,
+        "detector_throughput_ge_90pct": true,
+        "control_hz_ge_35": true,
+        "mean_pipeline_latency_lt_100ms": true,
+        "distance_error_within_limit": true,
+        "robot_displacement_ge_1_5m": true,
+        "tracked_ratio_within_limit": true,
+        "zero_collision_samples": true,
+        "positive_clearance": true,
+        "no_prediction_or_search": true,
+        "single_safety_cmd_vel_authority": true,
+        "v1_planner_active": true
+      },
+      "metrics": {
+        "samples": 749,
+        "visual_fps": 9.66,
+        "dashboard_visual_fps": 0.0,
+        "control_hz": 48.19,
+        "dashboard_control_hz": 0.0,
+        "camera_to_perception_ms": 23.527,
+        "perception_to_fusion_ms": 10.488,
+        "perception_to_control_ms": 45.392,
+        "dashboard_latency_ms": 0.0,
+        "avg_fused_distance_error_m": 0.114,
+        "max_fused_distance_error_m": 0.553,
+        "avg_gt_surface_distance_error_m": 0.087,
+        "avg_abs_bearing_rad": 0.081,
+        "robot_displacement_m": 3.85,
+        "max_abs_y_m": 1.028,
+        "yaw_span_rad": 0.854,
+        "tracked_ratio": 1.0,
+        "behavior_states_visited": [
+          1
+        ],
+        "min_obstacle_clearance_m": 3.881,
+        "collision_samples": 0,
+        "counts": {
+          "camera": 174,
+          "scan": 179,
+          "odom": 749,
+          "target_gt": 298,
+          "obstacles_gt": 0,
+          "detections": 179,
+          "target": 180,
+          "predicted": 0,
+          "behavior": 299,
+          "safety": 341,
+          "gesture": 0,
+          "control_cmd": 900,
+          "cmd_vel": 900,
+          "dashboard_metrics": 0,
+          "nav_status": 361,
+          "sport_status": 0
+        }
+      },
+      "summary": "tracked=100.0% error=0.114m collisions=0"
+    }
+  ]
+}

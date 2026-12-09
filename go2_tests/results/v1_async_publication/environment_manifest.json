@@ -1,0 +1,6 @@
+{
+  "FASTRTPS_DEFAULT_PROFILES_FILE": null,
+  "RMW_FASTRTPS_PUBLICATION_MODE": "ASYNCHRONOUS",
+  "source_commit": "a3a8415",
+  "hardware_connected": false
+}

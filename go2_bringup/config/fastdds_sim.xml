@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WSL local simulation only. One RGB frame is 2,764,800 bytes; provide a
+     bounded segment larger than a frame instead of overflowing the default.
+     Fast DDS 2.6 transport schema:
+     https://fast-dds.docs.eprosima.com/en/v2.6.12/fastdds/xml_configuration/transports.html -->
+<dds>
+  <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+    <transport_descriptors>
+      <transport_descriptor>
+        <transport_id>go2_local_udp</transport_id>
+        <type>UDPv4</type>
+        <interfaceWhiteList><address>127.0.0.1</address></interfaceWhiteList>
+      </transport_descriptor>
+      <transport_descriptor>
+        <transport_id>go2_image_shm</transport_id>
+        <type>SHM</type>
+        <segment_size>67108864</segment_size>
+        <maxMessageSize>4194304</maxMessageSize>
+      </transport_descriptor>
+    </transport_descriptors>
+    <participant profile_name="go2_local_image_transport" is_default_profile="true">
+      <rtps>
+        <userTransports>
+          <transport_id>go2_local_udp</transport_id>
+          <transport_id>go2_image_shm</transport_id>
+        </userTransports>
+        <useBuiltinTransports>false</useBuiltinTransports>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>

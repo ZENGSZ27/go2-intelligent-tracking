@@ -1,0 +1,10 @@
+scenario,passed,final_interruption_ms,backend_interruption_ms,tracked_ratio,collision_samples,camera_max_gap_ms,target_max_gap_ms,behavior_max_gap_ms,final_max_gap_ms,backend_max_gap_ms
+v1_straight_tracking_run_1,True,159.507,176.785,0.999,0,98.495,115.42,67.964,37.764,46.062
+v1_curve_tracking_run_1,True,0.0,0.0,0.999,0,110.921,97.725,76.122,41.947,40.883
+v1_stop_and_go_tracking_run_1,True,170.168,180.084,0.999,0,90.113,116.033,75.554,36.562,40.541
+v1_straight_tracking_run_2,True,93.396,101.045,0.999,0,99.362,105.83,88.397,45.8,45.748
+v1_curve_tracking_run_2,True,0.0,0.0,0.999,0,101.531,122.759,75.15,47.883,52.114
+v1_stop_and_go_tracking_run_2,True,154.845,174.507,1.0,0,101.483,108.715,86.257,39.606,70.78
+v1_straight_tracking_run_3,True,137.928,143.05,0.999,0,90.115,109.966,74.293,36.548,46.181
+v1_curve_tracking_run_3,True,0.0,0.0,0.999,0,103.663,104.616,70.144,41.525,50.552
+v1_stop_and_go_tracking_run_3,True,161.61,152.307,0.999,0,94.016,104.112,70.896,42.305,52.125

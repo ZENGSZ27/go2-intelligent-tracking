@@ -7,6 +7,20 @@ import os
 from typing import Any, Dict, List
 
 
+def report_context_lines(environment: Dict[str, Any]) -> List[str]:
+    """Keep the accepted plant and source revision visible beside PASS/FAIL."""
+    lines = [
+        f"- **Simulation mode**: `{environment.get('sim_mode', 'not recorded')}`",
+        f"- **Actuator command topic**: `{environment.get('backend_command_topic', 'not recorded')}`",
+        f"- **Source**: `{environment.get('git_commit', 'not recorded')}`; "
+        f"dirty={environment.get('source_dirty', 'not recorded')}",
+        f"- **Physical hardware tested**: `{environment.get('physical_hardware_tested', 'not recorded')}`",
+    ]
+    if environment.get('sim_mode') == 'kinematic':
+        lines.append('- **Scope**: Kinematic plant only; not quadruped or physical-hardware acceptance.')
+    return lines
+
+
 def write_benchmark_reports(
     output_dir: str,
     scenarios: List[Dict[str, Any]],
@@ -41,6 +55,7 @@ def write_benchmark_reports(
         f"- **Environment**: `{environment.get('os', 'Ubuntu 22.04 WSL2')}` | "
         f"RMW: `{environment.get('rmw', 'rmw_fastrtps_cpp')}` | "
         f"Domain: `{environment.get('ros_domain_id', '92')}`",
+        *report_context_lines(environment),
         f"- **Result**: **{passed_count}/{total_count} scenarios passed**",
         '',
         '## Scenario Summary',

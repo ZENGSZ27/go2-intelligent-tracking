@@ -9,6 +9,7 @@
 #include "geometry_msgs/msg/twist.hpp"
 #include "go2_interfaces/msg/safety_status.hpp"
 #include "go2_simulation/motion_smoother.hpp"
+#include "go2_simulation/velocity_feedback.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/string.hpp"
@@ -65,6 +66,14 @@ class SimMotionAdapterNode : public rclcpp::Node {
     quadruped_angular_trim_cap_ = declare_parameter<double>("quadruped_angular_trim_cap", 0.28);
     quadruped_feedback_lpf_tau_sec_ =
         declare_parameter<double>("quadruped_feedback_lpf_tau_sec", 0.35);
+    quadruped_odom_timeout_sec_ = declare_parameter<double>("quadruped_odom_timeout_sec", 0.50);
+    VelocityFeedbackConfig velocity_feedback_cfg;
+    velocity_feedback_cfg.feedforward_gain = quadruped_linear_gain_;
+    velocity_feedback_cfg.output_limit = quadruped_linear_cap_;
+    velocity_feedback_cfg.kp = declare_parameter<double>("quadruped_linear_kp", 0.50);
+    velocity_feedback_cfg.ki = declare_parameter<double>("quadruped_linear_ki", 1.0);
+    velocity_feedback_cfg.trim_limit = declare_parameter<double>("quadruped_linear_trim_cap", 0.18);
+    linear_feedback_ = std::make_unique<VelocityFeedback>(velocity_feedback_cfg);
 
     cfg.vx_axis.max_accel = declare_parameter<double>("max_accel_vx", 1.10);
     cfg.vx_axis.max_decel = declare_parameter<double>("max_decel_vx", 1.60);
@@ -163,10 +172,17 @@ class SimMotionAdapterNode : public rclcpp::Node {
   }
 
   void odomCallback(const nav_msgs::msg::Odometry::ConstSharedPtr msg) {
+    if (!std::isfinite(msg->twist.twist.linear.x) || !std::isfinite(msg->twist.twist.linear.y)
+        || !std::isfinite(msg->twist.twist.angular.z)) {
+      has_odom_ = false;
+      linear_feedback_->reset();
+      return;
+    }
     odom_actual_.vx = MotionSmoother::sanitize(msg->twist.twist.linear.x);
     odom_actual_.vy = MotionSmoother::sanitize(msg->twist.twist.linear.y);
     odom_actual_.wz = MotionSmoother::sanitize(msg->twist.twist.angular.z);
     has_odom_ = true;
+    last_odom_steady_ = std::chrono::steady_clock::now();
   }
 
   void safetyCallback(const go2_interfaces::msg::SafetyStatus::ConstSharedPtr msg) {
@@ -178,10 +194,10 @@ class SimMotionAdapterNode : public rclcpp::Node {
         (msg->risk_level == go2_interfaces::msg::SafetyStatus::RISK_ESTOP);
     if (estop_latched_ || !safety_safe_to_move_) {
       raw_target_ = Twist2D{0.0, 0.0, 0.0};
-      if (estop_latched_) {
-        smoother_->reset();
-        cmd_pub_->publish(geometry_msgs::msg::Twist{});
-      }
+      smoother_->reset();
+      linear_feedback_->reset();
+      wz_trim_ = odom_wz_lpf_ = 0.0;
+      cmd_pub_->publish(geometry_msgs::msg::Twist{});
     }
   }
 
@@ -219,15 +235,22 @@ class SimMotionAdapterNode : public rclcpp::Node {
     }
 
     const bool safety_ok = safetyAllowsMotion(now_steady);
+    const bool explicit_stop = raw_target_.vx == 0.0 && raw_target_.vy == 0.0 && raw_target_.wz == 0.0;
+    const bool hard_stop = !safety_ok || timed_out || explicit_stop;
+    auto smoother_config = smoother_->config();
+    // Only the kinematic fallback consumes the final, already shaped safety
+    // command. Raw backend input and quadruped gait retain their original path.
+    smoother_config.follow_shaped_input =
+        sim_mode_ == "kinematic" && active_source_ == "cmd_vel_fallback";
+    smoother_->setConfig(smoother_config);
+    const bool odom_fresh = has_odom_ &&
+        std::chrono::duration<double>(now_steady - last_odom_steady_).count() <= quadruped_odom_timeout_sec_;
     SmootherStepResult res;
-    if (!safety_ok) {
+    if (hard_stop) {
       raw_target_ = Twist2D{0.0, 0.0, 0.0};
-      if (estop_latched_) {
-        smoother_->reset();
-        res.output_cmd = Twist2D{0.0, 0.0, 0.0};
-      } else {
-        res = smoother_->step(Twist2D{0.0, 0.0, 0.0}, dt, true);
-      }
+      smoother_->reset();
+      linear_feedback_->reset();
+      res.output_cmd = Twist2D{0.0, 0.0, 0.0};
     } else {
       res = smoother_->step(raw_target_, dt, timed_out);
     }
@@ -237,16 +260,14 @@ class SimMotionAdapterNode : public rclcpp::Node {
     double out_vy = res.output_cmd.vy;
     double out_wz = res.output_cmd.wz;
     if (sim_mode_ == "quadruped") {
-      out_vx = std::clamp(
-          out_vx * quadruped_linear_gain_,
-          -quadruped_linear_cap_, quadruped_linear_cap_);
+      out_vx = linear_feedback_->step(out_vx, odom_actual_.vx, dt, odom_fresh && !hard_stop);
       out_vy = std::clamp(out_vy * quadruped_linear_gain_, -0.26, 0.26);
 
       const bool moving =
           (std::abs(res.output_cmd.vx) > 0.03) ||
           (std::abs(res.output_cmd.vy) > 0.03) ||
           (std::abs(res.output_cmd.wz) > 0.03);
-      if (!moving || estop_latched_ || !safety_ok || timed_out || !has_odom_) {
+      if (!moving || hard_stop || !odom_fresh) {
         odom_wz_lpf_ = 0.0;
         wz_trim_ = 0.0;
         out_wz = std::clamp(
@@ -289,6 +310,7 @@ class SimMotionAdapterNode : public rclcpp::Node {
          << "\"timed_out\":" << (timed_out ? "true" : "false") << ","
          << "\"estop_latched\":" << (estop_latched_ ? "true" : "false") << ","
          << "\"safety_ok\":" << (safety_ok ? "true" : "false") << ","
+         << "\"odom_fresh\":" << (odom_fresh ? "true" : "false") << ","
          << "\"cmd_age_ms\":" << (has_cmd_ ? cmd_age * 1000.0 : -1.0) << ","
          << "\"cmd_out\":{\"vx\":" << res.output_cmd.vx
          << ",\"vy\":" << res.output_cmd.vy << ",\"wz\":" << res.output_cmd.wz << "},"
@@ -324,10 +346,12 @@ class SimMotionAdapterNode : public rclcpp::Node {
   double quadruped_angular_ki_{0.65};
   double quadruped_angular_trim_cap_{0.28};
   double quadruped_feedback_lpf_tau_sec_{0.35};
+  double quadruped_odom_timeout_sec_{0.50};
   double odom_wz_lpf_{0.0};
   double wz_trim_{0.0};
 
   std::unique_ptr<MotionSmoother> smoother_;
+  std::unique_ptr<VelocityFeedback> linear_feedback_;
   Twist2D raw_target_;
   Twist2D odom_actual_;
 
@@ -344,6 +368,7 @@ class SimMotionAdapterNode : public rclcpp::Node {
   std::chrono::steady_clock::time_point last_cmd_steady_;
   std::chrono::steady_clock::time_point last_backend_cmd_steady_;
   std::chrono::steady_clock::time_point last_safety_steady_;
+  std::chrono::steady_clock::time_point last_odom_steady_;
 
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_pub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr diag_pub_;

@@ -99,6 +99,7 @@ class GestureRecognitionNode(Node):
             hold_sec=self._hold_sec,
             cooldown_sec=self._cooldown_sec,
             flicker_grace_sec=self._flicker_grace_sec,
+            max_frame_gap_sec=self._max_frame_gap_sec,
         )
         self._hands = None
         self._mp_hands = None
@@ -143,6 +144,7 @@ class GestureRecognitionNode(Node):
         self.declare_parameter('hold_sec', defaults.hold_sec)
         self.declare_parameter('cooldown_sec', defaults.cooldown_sec)
         self.declare_parameter('flicker_grace_sec', defaults.flicker_grace_sec)
+        self.declare_parameter('max_frame_gap_sec', defaults.max_frame_gap_sec)
         self.declare_parameter('thumb_up_min_dy_ratio', defaults.thumb_up_min_dy_ratio)
         self.declare_parameter('thumb_up_aspect_ratio', defaults.thumb_up_aspect_ratio)
         self.declare_parameter('allow_thumb_in_pointing', defaults.allow_thumb_in_pointing)
@@ -160,10 +162,12 @@ class GestureRecognitionNode(Node):
         self._hold_sec = float(self.get_parameter('hold_sec').value)
         self._cooldown_sec = float(self.get_parameter('cooldown_sec').value)
         self._flicker_grace_sec = float(self.get_parameter('flicker_grace_sec').value)
+        self._max_frame_gap_sec = float(self.get_parameter('max_frame_gap_sec').value)
         self._gesture_cfg = GestureConfig(
             hold_sec=self._hold_sec,
             cooldown_sec=self._cooldown_sec,
             flicker_grace_sec=self._flicker_grace_sec,
+            max_frame_gap_sec=self._max_frame_gap_sec,
             thumb_up_min_dy_ratio=float(self.get_parameter('thumb_up_min_dy_ratio').value),
             thumb_up_aspect_ratio=float(self.get_parameter('thumb_up_aspect_ratio').value),
             allow_thumb_in_pointing=bool(self.get_parameter('allow_thumb_in_pointing').value),

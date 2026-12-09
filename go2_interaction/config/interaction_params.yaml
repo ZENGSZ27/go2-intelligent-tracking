@@ -8,6 +8,8 @@ gesture_node:
     hold_sec: 1.0
     cooldown_sec: 1.5
     flicker_grace_sec: 0.25
+    # Restart the hold after camera/frame stalls, as in the project 6 experiment.
+    max_frame_gap_sec: 0.75
 
     # Thumb-up upward orientation & pointing ray geometry
     thumb_up_min_dy_ratio: 0.40

@@ -140,6 +140,44 @@ def _evaluate_launch(launch_path: str, overrides: Dict[str, str]):
     return (nodes, includes), ld
 
 
+@pytest.mark.parametrize('launch_name,planner_mode,expected', [
+    ('tracking_real.launch.py', 'v1_safety_zone', 'false'),
+    ('tracking_sim.launch.py', 'v1_safety_zone', 'false'),
+    ('tracking_real.launch.py', 'v2_dwa', 'true'),
+    ('tracking_sim.launch.py', 'v2_dwa', 'true'),
+    ('stage3_tracking_only.launch.py', '', 'false'),
+])
+def test_v1_launch_disables_target_recovery(launch_name, planner_mode, expected):
+    launch_path = os.path.join(get_package_share_directory('go2_bringup'), 'launch', launch_name)
+    module = _load_launch_module(launch_path)
+    context = LaunchContext()
+    description = module.generate_launch_description()
+    for argument in description.get_launch_arguments():
+        if argument.default_value is not None:
+            context.launch_configurations[argument.name] = _eval_subst(argument.default_value, context)
+    if planner_mode:
+        context.launch_configurations['planner_mode'] = planner_mode
+    actions = list(module._launch_setup(context))
+    for action in actions:
+        if isinstance(action, GroupAction):
+            actions.extend(action.get_sub_entities())
+        if isinstance(action, IncludeLaunchDescription):
+            source = action.launch_description_source
+            location = _eval_subst(getattr(source, '_LaunchDescriptionSource__location',
+                                            source.location), context)
+            if location.endswith('/perception.launch.py'):
+                arguments = dict(action.launch_arguments)
+                assert _eval_subst(arguments['use_ultralytics_tracker'], context) == 'true'
+                assert float(_eval_subst(arguments['short_gap_reassociation_sec'], context)) == (
+                    0.0 if expected == 'true' else 0.2)
+            if location.endswith('/behavior.launch.py'):
+                arguments = dict(action.launch_arguments)
+                assert _eval_subst(arguments['enable_target_recovery'], context) == expected
+                break
+    else:
+        pytest.fail('Behavior launch was not included')
+
+
 def test_master_config_and_rviz_exist_and_parse():
     pkg_bringup = get_package_share_directory('go2_bringup')
     cfg_path = os.path.join(pkg_bringup, 'config', 'tracking_system.yaml')

@@ -2,9 +2,30 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+
+def _launch_nodes(context):
+    params_file = LaunchConfiguration('params_file')
+    use_sim_time = LaunchConfiguration('use_sim_time')
+    overrides_file = LaunchConfiguration('overrides_file').perform(context).strip()
+    if overrides_file and not os.path.isfile(overrides_file):
+        raise RuntimeError(f'Fusion overrides file does not exist: {overrides_file}')
+    camera_parameters = [params_file, {'use_sim_time': use_sim_time}]
+    if overrides_file:
+        camera_parameters.append(overrides_file)
+    return [
+        Node(
+            package='go2_fusion', executable='lidar_scan_node', name='lidar_scan_node',
+            output='screen', parameters=[params_file, {'use_sim_time': use_sim_time}],
+        ),
+        Node(
+            package='go2_fusion', executable='camera_lidar_fusion_node',
+            name='camera_lidar_fusion_node', output='screen', parameters=camera_parameters,
+        ),
+    ]
 
 
 def generate_launch_description():
@@ -22,28 +43,12 @@ def generate_launch_description():
         description='Path to fusion_params.yaml',
     )
 
-    use_sim_time = LaunchConfiguration('use_sim_time')
-    params_file = LaunchConfiguration('params_file')
-
-    lidar_scan_node = Node(
-        package='go2_fusion',
-        executable='lidar_scan_node',
-        name='lidar_scan_node',
-        output='screen',
-        parameters=[params_file, {'use_sim_time': use_sim_time}],
-    )
-
-    camera_lidar_fusion_node = Node(
-        package='go2_fusion',
-        executable='camera_lidar_fusion_node',
-        name='camera_lidar_fusion_node',
-        output='screen',
-        parameters=[params_file, {'use_sim_time': use_sim_time}],
-    )
-
     return LaunchDescription([
         use_sim_time_arg,
         params_file_arg,
-        lidar_scan_node,
-        camera_lidar_fusion_node,
+        DeclareLaunchArgument(
+            'overrides_file', default_value='',
+            description='Optional camera/LiDAR fusion calibration overrides; empty preserves params_file',
+        ),
+        OpaqueFunction(function=_launch_nodes),
     ])

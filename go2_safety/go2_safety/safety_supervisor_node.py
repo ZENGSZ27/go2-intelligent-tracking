@@ -19,6 +19,7 @@ from go2_safety.safety_logic import (
     SafetySupervisorLogic,
     ScanMetrics,
     compute_scan_metrics,
+    is_valid_scan,
 )
 
 
@@ -143,6 +144,7 @@ class SafetySupervisorNode(Node):
         self._last_step_mono = time.monotonic()
         self._last_status_mono = 0.0
         self._last_published_sig = None
+        self._estop_generation = 0
 
         cmd_qos = QoSProfile(
             depth=5,
@@ -196,8 +198,17 @@ class SafetySupervisorNode(Node):
                 'Rejected non-finite Twist on %s; published zero velocity' % self.input_cmd_topic,
                 throttle_duration_sec=1.0,
             )
+        else:
+            # Evaluate every guard on fresh input immediately. The independent
+            # 50 Hz steady timer remains responsible for watchdog expiry.
+            self._control_loop()
 
     def _scan_cb(self, msg: LaserScan) -> None:
+        if not is_valid_scan(msg.ranges, msg.angle_min, msg.angle_increment,
+                             msg.range_min, msg.range_max):
+            self.get_logger().warn('Rejected malformed /scan; freshness not updated',
+                                   throttle_duration_sec=1.0)
+            return
         self._scan_metrics = compute_scan_metrics(
             msg.ranges,
             msg.angle_min,
@@ -258,6 +269,7 @@ class SafetySupervisorNode(Node):
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = 'base_footprint'
         msg.estop_active = bool(dec.estop_active)
+        msg.estop_generation = self._estop_generation
         msg.safe_to_move = bool(dec.safe_to_move)
         msg.risk_level = int(dec.risk_level)
         msg.min_obstacle_distance = float(dec.min_obstacle_distance)
@@ -271,6 +283,7 @@ class SafetySupervisorNode(Node):
     def _estop_srv_cb(self, request: SafetyEstop.Request, response: SafetyEstop.Response):
         now_mono = time.monotonic()
         if request.engage:
+            self._estop_generation += 1
             reason = request.reason.strip() if request.reason else 'SERVICE_ESTOP'
             self._logic.engage_estop(reason)
             self.cmd_pub.publish(Twist())

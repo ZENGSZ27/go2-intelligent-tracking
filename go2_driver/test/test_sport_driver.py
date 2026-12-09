@@ -110,6 +110,52 @@ def test_dry_run_sportclient_calls_and_timeout_stopmove():
     assert backend.history[-1].api_id == API_ID_DAMP
 
 
+@pytest.mark.parametrize('estop_damp', [False, True])
+def test_failed_emergency_stop_retries_until_backend_accepts(estop_damp):
+    backend = DryRunSportBackend()
+    ctrl = SafetyInterlockedSportController(
+        backend, allow_hardware_tx=True, dry_run=True, estop_damp=estop_damp,
+    )
+    ctrl.on_cmd_vel(0.1, 0.0, 0.0, now_mono=1.0)
+    assert ctrl.step(1.01)[0] == 'MOVE'
+    backend.return_code = 1
+    assert ctrl.on_safety_status(True) is False
+    assert ctrl.status().was_moving is True
+    ctrl.step(1.05)
+    attempts = backend.damp_count if estop_damp else backend.stop_count
+    assert attempts == 2
+    backend.return_code = 0
+    ctrl.step(1.10)
+    assert ctrl.status().was_moving is False
+    assert ctrl.step(1.15)[0] == 'IDLE'
+
+
+@pytest.mark.parametrize('action', ['trigger_stop_move', 'trigger_damp', 'trigger_balance_stand'])
+def test_operator_services_report_backend_failure(action):
+    backend = DryRunSportBackend()
+    ctrl = SafetyInterlockedSportController(backend, allow_hardware_tx=True, dry_run=True)
+    ctrl.on_cmd_vel(0.1, 0.0, 0.0, now_mono=1.0)
+    ctrl.step(1.01)
+    backend.return_code = 7
+    ok, message = getattr(ctrl, action)()
+    assert ok is False
+    assert 'code=7' in message
+    assert ctrl.status().was_moving is True
+
+
+def test_failed_watchdog_stop_is_retried():
+    backend = DryRunSportBackend()
+    ctrl = SafetyInterlockedSportController(backend, allow_hardware_tx=True, dry_run=True)
+    ctrl.on_cmd_vel(0.1, 0.0, 0.0, now_mono=1.0)
+    ctrl.step(1.01)
+    backend.return_code = 1
+    ctrl.step(1.5)
+    assert ctrl.status().was_moving is True
+    backend.return_code = 0
+    assert ctrl.step(1.55)[0] == 'STOP'
+    assert backend.stop_count == 2
+
+
 def test_sdk2_backend_wrapper_calls_sportclient_methods():
     class StubClient:
         def __init__(self):

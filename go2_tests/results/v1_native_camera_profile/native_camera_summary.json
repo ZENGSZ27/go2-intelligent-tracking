@@ -1,0 +1,10 @@
+{
+  "diagnostic_only": true,
+  "source_commit": "3dd027b",
+  "camera_metric_samples": 107,
+  "camera_renderer_fps_mean": 18.547349181130667,
+  "camera_renderer_fps_min": 17.910369873046875,
+  "camera_renderer_fps_max": 19.039695739746094,
+  "instantaneous_update_rate_mean": 19.90926515500767,
+  "note": "Native metric capture started partway through run; final incomplete protobuf block omitted. Renderer FPS differs from ROS receipt rate and does not alone prove where data was lost."
+}

@@ -1,0 +1,1928 @@
+real_time_factor: 0.884714576
+
+real_time_factor: 0.94763037600000011
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 22.760457992308648
+  sim_update_rate: 19.6078431372549
+  fps: 18.613225936889648
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.573883914511182
+  sim_update_rate: 34.482758620689651
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.4538957140763777
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.081569221
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 13.424195988321324
+  sim_update_rate: 20
+  fps: 18.613225936889648
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 22.653010495615476
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.764761488678243
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.261038819
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.913702513582351
+  sim_update_rate: 20.408163265306122
+  fps: 18.613225936889648
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 87.246711889545651
+  sim_update_rate: 111.1111111111111
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.733868814562475
+  sim_update_rate: 11.627906976744185
+}
+
+real_time_factor: 0.94896974200000006
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.4092237119096
+  sim_update_rate: 18.867924528301884
+  fps: 18.345623016357422
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 32.23222570835231
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.271749936235876
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.77521723500000006
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.396243808767466
+  sim_update_rate: 19.6078431372549
+  fps: 18.345623016357422
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.285879626468894
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.685811880150112
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.86710740800000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 21.408834471152225
+  sim_update_rate: 20.408163265306122
+  fps: 18.345623016357422
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 22.783635298522125
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.3457216356437147
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.68371673900000007
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.750680415315571
+  sim_update_rate: 19.6078431372549
+  fps: 18.345623016357422
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 26.293798862588108
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 15.929264888637869
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.9638155650000001
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 12.712592202683263
+  sim_update_rate: 20
+  fps: 18.345623016357422
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 24.901307403303118
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.465921898474145
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.911722628
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.372699588787327
+  sim_update_rate: 19.6078431372549
+  fps: 18.653850555419922
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 22.762652614765251
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.09662507932257
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.980590818
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.645835240554025
+  sim_update_rate: 20
+  fps: 18.653850555419922
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 27.001329059418961
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.463203666464425
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.87555250300000009
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 21.948538096768953
+  sim_update_rate: 20.833333333333332
+  fps: 18.653850555419922
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.716873793819506
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 12.430494115248704
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.183542603
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.729249981003857
+  sim_update_rate: 19.6078431372549
+  fps: 18.653850555419922
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 103.93941828641525
+  sim_update_rate: 100
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.494476454392164
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.48656885
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.416446467983345
+  sim_update_rate: 19.6078431372549
+  fps: 18.653850555419922
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 261.91030567289863
+  sim_update_rate: 100
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.937873066923714
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.92395657700000011
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.168271871561057
+  sim_update_rate: 20.408163265306122
+  fps: 18.577167510986328
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 22.785866583191403
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 14.663788223693507
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.012693789
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.92621064171513
+  sim_update_rate: 20
+  fps: 18.577167510986328
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.815065517345527
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 8.9000009950201111
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.90776477500000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 23.314133988566187
+  sim_update_rate: 19.6078431372549
+  fps: 18.577167510986328
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 27.886638694323036
+  sim_update_rate: 32.258064516129032
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.5014397864258751
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 1.000079974
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.484895178814003
+  sim_update_rate: 20
+  fps: 18.577167510986328
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.601973027023739
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.29467492897739
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.948394084
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 21.585684840064861
+  sim_update_rate: 20
+  fps: 18.577167510986328
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.300213599583333
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.331082806544682
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.029239917
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.656002523537126
+  sim_update_rate: 20.408163265306122
+  fps: 18.511884689331055
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 32.846792410538391
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 12.887984559060353
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.98159672000000009
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.598121578561692
+  sim_update_rate: 20
+  fps: 18.511884689331055
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.272997380448647
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.3635802068409237
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.920859838
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.388978900567128
+  sim_update_rate: 20
+  fps: 18.511884689331055
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 26.906015404770056
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.9880248575969848
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.09388665
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.143285216657414
+  sim_update_rate: 19.23076923076923
+  fps: 18.511884689331055
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.482250644660137
+  sim_update_rate: 32.258064516129032
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.8292244979738328
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.852033535
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.201217038938282
+  sim_update_rate: 21.739130434782606
+  fps: 18.6340274810791
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 29.367018870218477
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.05453357776816
+  sim_update_rate: 11.627906976744185
+}
+
+real_time_factor: 0.897428627
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.437975810061118
+  sim_update_rate: 18.867924528301884
+  fps: 18.6340274810791
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.029120350063529
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.387852237739336
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.967843675
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 15.948500124103253
+  sim_update_rate: 19.6078431372549
+  fps: 18.6340274810791
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.208050528580113
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.8668876928444966
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.86732846000000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.027123030690387
+  sim_update_rate: 20
+  fps: 18.6340274810791
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 32.15096136679395
+  sim_update_rate: 47.619047619047613
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.873312491802881
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.99760840000000006
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.6833080635364
+  sim_update_rate: 20.408163265306122
+  fps: 18.6340274810791
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 33.236947294078746
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 14.441858421089526
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 1.031823629
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.205102839351582
+  sim_update_rate: 20.408163265306122
+  fps: 18.667407989501953
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.262746407886993
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.0648970392224228
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.942697007
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.216963601297863
+  sim_update_rate: 20
+  fps: 18.667407989501953
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 30.394753379250684
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.411661042353442
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.018009953
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.832355183943804
+  sim_update_rate: 20.408163265306122
+  fps: 18.667407989501953
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 33.911911233266338
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.272120832626477
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.884383887
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.678049468477813
+  sim_update_rate: 20
+  fps: 18.667407989501953
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 26.334854522313389
+  sim_update_rate: 32.258064516129032
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.217106032857998
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.92079521700000011
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 15.682348633696547
+  sim_update_rate: 19.23076923076923
+  fps: 18.667407989501953
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 27.249325551943262
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 12.463728369292893
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.241309283
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 84.800343950195057
+  sim_update_rate: 24.390243902439025
+  fps: 18.875688552856445
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 142.7192149301425
+  sim_update_rate: 100
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.863627741475275
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.9455964280000001
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.360011454931577
+  sim_update_rate: 19.6078431372549
+  fps: 18.875688552856445
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 26.819425105776482
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.090834462766797
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.95568325900000006
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.3630717158748
+  sim_update_rate: 20
+  fps: 18.875688552856445
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 27.917316279352058
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 15.853239585729483
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 1.026349174
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.900238587161805
+  sim_update_rate: 19.6078431372549
+  fps: 18.875688552856445
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 30.800689171580352
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.493944197501154
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.808820348
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.5543073722516
+  sim_update_rate: 19.6078431372549
+  fps: 18.875688552856445
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.869465384269617
+  sim_update_rate: 47.619047619047613
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.8002385044843869
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.001500192
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.382468507430691
+  sim_update_rate: 20.408163265306122
+  fps: 18.815929412841797
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.220825134595696
+  sim_update_rate: 29.411764705882351
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.022390177974565
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.762478768
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.079152684106688
+  sim_update_rate: 20
+  fps: 18.815929412841797
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 20.463778804559247
+  sim_update_rate: 34.482758620689651
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 8.8933070047572329
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.606270571
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 13.926367257662234
+  sim_update_rate: 20
+  fps: 18.815929412841797
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 15.7832460306754
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 12.428291708560884
+  sim_update_rate: 11.627906976744185
+}
+
+real_time_factor: 0.14404966800000002
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 21.440488205062145
+  sim_update_rate: 20.408163265306122
+  fps: 18.815929412841797
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 24.113335183147651
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.927600392958249
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.86552787100000006
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 23.210081995417166
+  sim_update_rate: 20
+  fps: 18.815929412841797
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 27.332949214287041
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.012564667275315
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.477926794
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 13.581742129248013
+  sim_update_rate: 20
+  fps: 18.622318267822266
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 62.555905430734626
+  sim_update_rate: 90.9090909090909
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.0896730606396261
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.78857077100000006
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.632746699008866
+  sim_update_rate: 20
+  fps: 18.622318267822266
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 393.0205832739872
+  sim_update_rate: 111.1111111111111
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.929954006356461
+  sim_update_rate: 12.195121951219512
+}
+
+real_time_factor: 0.85219183100000007
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.099120097807358
+  sim_update_rate: 20
+  fps: 18.622318267822266
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.741926733276649
+  sim_update_rate: 32.258064516129032
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.5966014825828019
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.64040853400000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 15.669486651947793
+  sim_update_rate: 20.408163265306122
+  fps: 18.622318267822266
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 20.6761946844853
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.6669424711312
+  sim_update_rate: 13.333333333333332
+}
+
+real_time_factor: 1.002056402
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.522854791134055
+  sim_update_rate: 20
+  fps: 18.622318267822266
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.277294616212355
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 15.218583680379183
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.977260164
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.30813781199798
+  sim_update_rate: 20.408163265306122
+  fps: 18.410776138305664
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 30.519527507662154
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 8.84980664809688
+  sim_update_rate: 11.363636363636363
+}
+
+real_time_factor: 0.887088218
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.549182938966688
+  sim_update_rate: 20
+  fps: 18.410776138305664
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 29.558105145746875
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.7317830096946167
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.82191242000000009
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.922700321207721
+  sim_update_rate: 19.6078431372549
+  fps: 18.410776138305664
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.256602388264984
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.471084346647215
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.88825482100000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.670089714689087
+  sim_update_rate: 20
+  fps: 18.410776138305664
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 27.360765510441755
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.801842671264003
+  sim_update_rate: 12.195121951219512
+}
+
+real_time_factor: 0.57147634
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.734592097078842
+  sim_update_rate: 19.6078431372549
+  fps: 18.528253555297852
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.938856926452964
+  sim_update_rate: 47.619047619047613
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.520334887878903
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.888014563
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 15.826658835635874
+  sim_update_rate: 20.408163265306122
+  fps: 18.528253555297852
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 19.744098321186961
+  sim_update_rate: 25.641025641025642
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.811631910423467
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.8353024670000001
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.329609643457506
+  sim_update_rate: 20
+  fps: 18.528253555297852
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 21.9730879331997
+  sim_update_rate: 34.482758620689651
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.7676622825295922
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.95201100300000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.355493320359283
+  sim_update_rate: 20.408163265306122
+  fps: 18.528253555297852
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 26.433515307820528
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 15.416135452332536
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 1.002236887
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.156110483292778
+  sim_update_rate: 20
+  fps: 18.528253555297852
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 26.365874922293173
+  sim_update_rate: 34.482758620689651
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.6049600935999511
+  sim_update_rate: 11.235955056179774
+}
+
+real_time_factor: 0.827879491
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 23.782065150349148
+  sim_update_rate: 21.739130434782606
+  fps: 18.496391296386719
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.814863961709662
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.888668328734262
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.989148448
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 40.872497019373149
+  sim_update_rate: 20.408163265306122
+  fps: 18.496391296386719
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 49.407705368809253
+  sim_update_rate: 111.1111111111111
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.3020352713643213
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.091666994
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.85131403084452
+  sim_update_rate: 20
+  fps: 18.496391296386719
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 23.698208247199233
+  sim_update_rate: 24.390243902439025
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 6.4592576221484528
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.923958237
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 55.263167347647041
+  sim_update_rate: 19.6078431372549
+  fps: 18.496391296386719
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 97.562117800403513
+  sim_update_rate: 100
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.019554864642677
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.978200825
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 14.479760870803551
+  sim_update_rate: 20.408163265306122
+  fps: 18.496391296386719
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 30.553451950388769
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 12.396391732672804
+  sim_update_rate: 12.5
+}
+
+real_time_factor: 1.005245539
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.470050524609018
+  sim_update_rate: 20
+  fps: 17.910369873046875
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 26.613036076365574
+  sim_update_rate: 32.258064516129032
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.9616156039065586
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.863212525
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.186034944227362
+  sim_update_rate: 20
+  fps: 17.910369873046875
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 21.004189285553004
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 8.5490264826014517
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.994980324
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.520586650694511
+  sim_update_rate: 19.6078431372549
+  fps: 17.910369873046875
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 26.504178383722191
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.601648200079733
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.92844188
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 21.156180616322274
+  sim_update_rate: 19.6078431372549
+  fps: 17.910369873046875
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 23.598319969526074
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.167848621509448
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 1.010639479
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.431806086783247
+  sim_update_rate: 20
+  fps: 17.910369873046875
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.274487250158533
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 15.024569377812146
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.9897784340000001
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.56937994407842
+  sim_update_rate: 20
+  fps: 18.241598129272461
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.036633602286862
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.130325523524332
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.90373259600000011
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.450233861326748
+  sim_update_rate: 19.6078431372549
+  fps: 18.241598129272461
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 24.076865296150498
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.9408780197007527
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 1.025406225
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.160721269964153
+  sim_update_rate: 20
+  fps: 18.241598129272461
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 29.435888282090946
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.240014155795569
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 1.024295585
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.503718627569565
+  sim_update_rate: 20
+  fps: 18.241598129272461
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 29.982172899815495
+  sim_update_rate: 34.482758620689651
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 8.9799617451833669
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.859193329
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.708646370550944
+  sim_update_rate: 20
+  fps: 18.241598129272461
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 29.417208619901068
+  sim_update_rate: 34.482758620689651
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.2662882536934781
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.008290464
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 15.085953881695888
+  sim_update_rate: 18.867924528301884
+  fps: 18.362043380737305
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 22.064819644150063
+  sim_update_rate: 24.390243902439025
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.6489742720618423
+  sim_update_rate: 11.363636363636363
+}
+
+real_time_factor: 0.802929937
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 21.082731950161349
+  sim_update_rate: 20
+  fps: 18.362043380737305
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 24.682067207047616
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.686610560750072
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.795545222
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 15.099873127846005
+  sim_update_rate: 20
+  fps: 18.362043380737305
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 24.353998618495073
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.552738279126055
+  sim_update_rate: 11.627906976744185
+}
+
+real_time_factor: 1.065744701
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.128854548961286
+  sim_update_rate: 20.408163265306122
+  fps: 18.362043380737305
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 22.079608558568523
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.47833176583842
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.84314428000000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.158044548278191
+  sim_update_rate: 19.6078431372549
+  fps: 18.160228729248047
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.402937585541213
+  sim_update_rate: 34.482758620689651
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.1924455857090344
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.89403055800000009
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 15.407930427893788
+  sim_update_rate: 18.518518518518515
+  fps: 18.160228729248047
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.241305619658654
+  sim_update_rate: 32.258064516129032
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.735957625089366
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.779391877
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.135535177634409
+  sim_update_rate: 21.276595744680851
+  fps: 18.160228729248047
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 21.465426185411523
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.007362245074884
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.847118959
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 23.454268152600878
+  sim_update_rate: 19.6078431372549
+  fps: 18.160228729248047
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.22678971270885
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.664151633145504
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.049537912
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.617194475920947
+  sim_update_rate: 20
+  fps: 18.160228729248047
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 27.206988757147204
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.6761908219530284
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.91272860900000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 22.871632232204522
+  sim_update_rate: 20
+  fps: 18.214729309082031
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 30.963553265904004
+  sim_update_rate: 32.258064516129032
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.279875978214815
+  sim_update_rate: 12.345679012345679
+}
+
+real_time_factor: 1.005794063
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.03025291594545
+  sim_update_rate: 19.6078431372549
+  fps: 18.214729309082031
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 23.425088546249079
+  sim_update_rate: 24.390243902439025
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 15.590591078284254
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.929327081
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 15.689686370543606
+  sim_update_rate: 19.6078431372549
+  fps: 18.214729309082031
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 23.32612431685946
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.071988733715131
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.85492681200000009
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.312295715742938
+  sim_update_rate: 20
+  fps: 18.214729309082031
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 29.194390146122593
+  sim_update_rate: 47.619047619047613
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.8220568410483473
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 1.019818628
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.727943749497271
+  sim_update_rate: 20
+  fps: 18.214729309082031
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.213477305289317
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.389291000462427
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.900836336
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 14.802569909688188
+  sim_update_rate: 20
+  fps: 18.667594909667969
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 24.234202238537492
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.237589786349794
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.275123069
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.004703169912268
+  sim_update_rate: 20.408163265306122
+  fps: 18.667594909667969
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 32.27613707055712
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.212609369190785
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.95759027000000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.943449628260051
+  sim_update_rate: 19.6078431372549
+  fps: 18.667594909667969
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 27.34458112572554
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.3698603095312727
+  sim_update_rate: 11.627906976744185
+}
+
+real_time_factor: 0.872625203
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 22.085519238397655
+  sim_update_rate: 20
+  fps: 18.667594909667969
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 34.94389146706861
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.617523107048257
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 0.98023530900000011
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.204369508237896
+  sim_update_rate: 19.6078431372549
+  fps: 18.667594909667969
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 25.78333843026962
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 15.677822011881592
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.76768300200000006
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.265786000060459
+  sim_update_rate: 20
+  fps: 18.758399963378906
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 664.19232884427868
+  sim_update_rate: 100
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.5843655535295049
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.86887682900000007
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.93602418781688
+  sim_update_rate: 19.6078431372549
+  fps: 18.758399963378906
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 33.397201027337978
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.8068694943683017
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.976237372
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.452916010058093
+  sim_update_rate: 20
+  fps: 18.758399963378906
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 33.643371581248893
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.523367655338193
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.884339179
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.680000437683209
+  sim_update_rate: 20
+  fps: 18.758399963378906
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.811591902321105
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.445752746125088
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.98752931500000007
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 17.454371393206877
+  sim_update_rate: 19.6078431372549
+  fps: 18.758399963378906
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 32.89751473422114
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 12.698475263598757
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.91788330700000009
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.05833658955239
+  sim_update_rate: 20.408163265306122
+  fps: 18.957744598388672
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 32.822890342366705
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.123267177579862
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.94205035700000006
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 22.600291959611649
+  sim_update_rate: 21.276595744680851
+  fps: 18.957744598388672
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.108426523032009
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.9616096498829911
+  sim_update_rate: 11.627906976744185
+}
+
+real_time_factor: 0.905373203
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 16.420772710987798
+  sim_update_rate: 20.408163265306122
+  fps: 18.957744598388672
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 29.997173666297158
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 10.81294663078801
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 1.035243875
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.491846110006215
+  sim_update_rate: 20.408163265306122
+  fps: 18.957744598388672
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 32.330094924715006
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 12.120498848219295
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.71739539800000007
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 23.949747872621728
+  sim_update_rate: 20.408163265306122
+  fps: 18.957744598388672
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 28.680404274389783
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 8.76679432872568
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.85481483
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.326029707996891
+  sim_update_rate: 19.6078431372549
+  fps: 18.774372100830078
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 32.87252301840897
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.288579751383253
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.88644457500000007
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 34.097330625687036
+  sim_update_rate: 25
+  fps: 18.774372100830078
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 34.093734996625741
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 14.503229368819021
+  sim_update_rate: 12.048192771084336
+}
+
+real_time_factor: 1.014251377
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.389356267167337
+  sim_update_rate: 20
+  fps: 18.774372100830078
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 31.3333064493564
+  sim_update_rate: 25
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 13.244517190396596
+  sim_update_rate: 11.235955056179774
+}
+
+real_time_factor: 1.002279599
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.268786917911864
+  sim_update_rate: 20
+  fps: 18.774372100830078
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 34.540774019369294
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.6374261503308958
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.92956396400000008
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 19.653614092285942
+  sim_update_rate: 20.408163265306122
+  fps: 18.774372100830078
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 24.514238114639362
+  sim_update_rate: 33.333333333333329
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 9.6636891229863888
+  sim_update_rate: 11.76470588235294
+}
+
+real_time_factor: 0.9726265380000001
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 18.347048026939188
+  sim_update_rate: 19.6078431372549
+  fps: 19.039695739746094
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 34.709494202490539
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 11.462106933548835
+  sim_update_rate: 11.904761904761903
+}
+
+real_time_factor: 0.99480246600000011
+sensor {
+  name: "default::go2_edu::base::front_rgb_camera"
+  real_update_rate: 20.207854352455573
+  sim_update_rate: 19.6078431372549
+  fps: 19.039695739746094
+}
+sensor {
+  name: "default::go2_edu::base::imu_sensor"
+  real_update_rate: 34.277890308283006
+  sim_update_rate: 50
+}
+sensor {
+  name: "default::go2_edu::base::unitree_lidar_l1"
+  real_update_rate: 12.911312452986683
+  sim_update_rate: 11.904761904761903
+}
+

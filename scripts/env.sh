@@ -112,6 +112,9 @@ _go2_prepend_path_var GAZEBO_MODEL_PATH "$GO2_TRACKING_INSTALL_BASE/go2_simulati
 
 # Middleware & Domain Configuration
 if [[ "$_GO2_ENV_MODE" == "real" ]]; then
+    if [[ "${FASTRTPS_DEFAULT_PROFILES_FILE:-}" == "$GO2_TRACKING_WS_DIR/go2_bringup/config/fastdds_sim.xml" ]]; then
+        unset FASTRTPS_DEFAULT_PROFILES_FILE
+    fi
     export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
     export ROS_LOCALHOST_ONLY=0
     export ROS_DOMAIN_ID="${GO2_REAL_DOMAIN_ID:-0}"
@@ -128,6 +131,11 @@ else
     export ROS_LOCALHOST_ONLY=1
     export ROS_DOMAIN_ID="${GO2_SIM_DOMAIN_ID:-92}"
     unset CYCLONEDDS_URI
+    if [[ "$_GO2_ENV_MODE" == "sim" && -z "${FASTRTPS_DEFAULT_PROFILES_FILE:-}" ]]; then
+        # A 720p RGB image exceeds Fast DDS's default SHM segment. This profile
+        # stays local, preserves caller overrides, and is never selected in real mode.
+        export FASTRTPS_DEFAULT_PROFILES_FILE="$GO2_TRACKING_WS_DIR/go2_bringup/config/fastdds_sim.xml"
+    fi
 fi
 
 unset _GO2_ENV_MODE _GO2_SCRIPT_DIR _GO2_HAD_NOUNSET _GO2_VENV_SITE _nvidia_lib_dir _GO2_REAL_IFACE

@@ -49,6 +49,7 @@ class YoloByteTrackNode(Node):
         self._locked_target_id: Optional[int] = None
         self._last_debug_pub_mono = 0.0
         self._last_stats_log_mono = time.monotonic()
+        self._expired_result_count = 0
 
         self.pipeline = PerceptionPipeline(self._cfg, logger=self.get_logger())
 
@@ -120,6 +121,8 @@ class YoloByteTrackNode(Node):
         self.declare_parameter('iou_thresh', 0.45)
         self.declare_parameter('tracker_config', 'config/bytetrack_go2.yaml')
         self.declare_parameter('use_ultralytics_tracker', True)
+        self.declare_parameter('short_gap_reassociation_sec', 0.0)
+        self.declare_parameter('enable_padded_redetection', False)
         self.declare_parameter('track_high_thresh', 0.45)
         self.declare_parameter('track_low_thresh', 0.15)
         self.declare_parameter('new_track_thresh', 0.50)
@@ -204,6 +207,8 @@ class YoloByteTrackNode(Node):
             iou_thresh=float(p('iou_thresh')),
             tracker_config=_resolve_package_path(str(p('tracker_config'))),
             use_ultralytics_tracker=bool(p('use_ultralytics_tracker')),
+            short_gap_reassociation_sec=float(p('short_gap_reassociation_sec')),
+            enable_padded_redetection=bool(p('enable_padded_redetection')),
             track_high_thresh=float(p('track_high_thresh')),
             track_low_thresh=float(p('track_low_thresh')),
             new_track_thresh=float(p('new_track_thresh')),
@@ -263,6 +268,13 @@ class YoloByteTrackNode(Node):
             )
             infer_ms = (time.perf_counter() - t_inf_start) * 1000.0
 
+            # Processing can outlive the freshness budget even when dequeue was
+            # timely. Never let an old result overwrite current target state.
+            if (self._max_frame_age_sec > 0.0 and
+                    time.monotonic() - buffered.arrival_mono_sec > self._max_frame_age_sec):
+                self._expired_result_count += 1
+                continue
+
             header = msg.header
             if not header.frame_id:
                 header.frame_id = 'camera_optical_frame'
@@ -300,6 +312,7 @@ class YoloByteTrackNode(Node):
                     f'(infer={self._perf.avg_inference_ms:.1f}ms, pipe={self._perf.avg_pipeline_ms:.1f}ms) '
                     f'| rx={st["received"]} proc={st["processed"]} '
                     f'drop_overwrite={st["dropped_overwrite"]} drop_stale={st["dropped_stale"]} '
+                    f'drop_result_stale={self._expired_result_count} '
                     f'targets={len(records)}'
                 )
                 self._last_stats_log_mono = now_mono

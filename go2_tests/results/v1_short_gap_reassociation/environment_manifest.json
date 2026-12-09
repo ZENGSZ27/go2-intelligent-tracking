@@ -1,0 +1,8 @@
+{
+  "source_commit": "d73eba9",
+  "source_dirty": true,
+  "tracker": "SimpleByteTracker",
+  "short_gap_reassociation_sec": 0.2,
+  "adopted": false,
+  "note": "Replacing native ByteTrack regressed tracking to 7.4%; final work retains native ByteTrack and evaluates a bounded association wrapper."
+}

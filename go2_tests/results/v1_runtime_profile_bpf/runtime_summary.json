@@ -1,0 +1,84 @@
+{
+  "diagnostic_only": true,
+  "cpu_samples": 1650,
+  "max_sampler_gap_ms": 70.42887801071629,
+  "send_calls": 12841,
+  "max_send_call_ms": 6.57,
+  "odom_stalls": [
+    {
+      "start_sec": 92402.895184,
+      "end_sec": 92403.758173,
+      "duration_ms": 862.989,
+      "samples_inside": 17,
+      "cpu_percent_inside": 15.62,
+      "cpu_percent_before": 100.13,
+      "average_wait_threads": {
+        "0": 0.35,
+        "futex_do_wait": 65.71,
+        "do_epoll_wait": 3.0,
+        "hrtimer_nanosleep": 2.94,
+        "__skb_wait_for_more_packets": 4.0,
+        "poll_schedule_timeout.constprop.0": 4.94,
+        "ptrace_stop": 0.06
+      },
+      "realtime_steps_inside": [
+        {
+          "mono_sec": 92402.914263285,
+          "utc_sec": 1796715948.005267,
+          "monotonic_delta_ms": 52.2126349969767,
+          "utc_delta_ms": -737.0631694793701,
+          "realtime_correction_ms": -789.2758044763468
+        }
+      ]
+    },
+    {
+      "start_sec": 92370.453843,
+      "end_sec": 92371.30947,
+      "duration_ms": 855.627,
+      "samples_inside": 16,
+      "cpu_percent_inside": 15.38,
+      "cpu_percent_before": 105.19,
+      "average_wait_threads": {
+        "hrtimer_nanosleep": 3.0,
+        "futex_do_wait": 65.62,
+        "do_epoll_wait": 3.0,
+        "__skb_wait_for_more_packets": 4.0,
+        "poll_schedule_timeout.constprop.0": 4.94,
+        "0": 0.38,
+        "ptrace_stop": 0.06
+      },
+      "realtime_steps_inside": [
+        {
+          "mono_sec": 92370.501600311,
+          "utc_sec": 1796715916.3818798,
+          "monotonic_delta_ms": 52.353140999912284,
+          "utc_delta_ms": -782.6998233795166,
+          "realtime_correction_ms": -835.0529643794289
+        }
+      ]
+    }
+  ],
+  "realtime_steps": [
+    {
+      "mono_sec": 92370.501600311,
+      "utc_sec": 1796715916.3818798,
+      "monotonic_delta_ms": 52.353140999912284,
+      "utc_delta_ms": -782.6998233795166,
+      "realtime_correction_ms": -835.0529643794289
+    },
+    {
+      "mono_sec": 92402.914263285,
+      "utc_sec": 1796715948.005267,
+      "monotonic_delta_ms": 52.2126349969767,
+      "utc_delta_ms": -737.0631694793701,
+      "realtime_correction_ms": -789.2758044763468
+    },
+    {
+      "mono_sec": 92435.197282277,
+      "utc_sec": 1796715979.536753,
+      "monotonic_delta_ms": 51.62788199959323,
+      "utc_delta_ms": -699.9051570892334,
+      "realtime_correction_ms": -751.5330390888266
+    }
+  ]
+}

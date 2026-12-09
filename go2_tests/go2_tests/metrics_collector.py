@@ -31,6 +31,7 @@ from sensor_msgs.msg import Image, LaserScan
 from std_msgs.msg import String
 
 from go2_tests.contracts import StaticObstacle2D, robot_clearance_to_obstacles
+from go2_tests.motion_metrics import command_motion_statistics, interval_statistics, percentile
 
 
 def _quat_to_yaw(x: float, y: float, z: float, w: float) -> float:
@@ -66,7 +67,7 @@ class SamplePoint:
 class BenchmarkMonitorNode(Node):
     """Subscribes to all canonical ROS 2 streams and computes quantitative E2E metrics."""
 
-    def __init__(self, use_sim_time: bool = True) -> None:
+    def __init__(self, use_sim_time: bool = True, backend_cmd_topic: str = '/cmd_vel/smooth') -> None:
         super().__init__('qa_benchmark_monitor')
         if not self.has_parameter('use_sim_time'):
             self.declare_parameter('use_sim_time', use_sim_time)
@@ -105,6 +106,7 @@ class BenchmarkMonitorNode(Node):
         self.create_subscription(GestureCommand, '/perception/gesture', self._on_gesture, cmd_qos)
         self.create_subscription(Twist, '/control/cmd_vel', self._on_control_cmd, cmd_qos)
         self.create_subscription(Twist, '/cmd_vel', self._on_cmd_vel, cmd_qos)
+        self.create_subscription(Twist, backend_cmd_topic, self._on_backend_cmd, cmd_qos)
         self.create_subscription(SystemMetrics, '/dashboard/metrics', self._on_metrics, reliable_qos)
         self.create_subscription(String, '/navigation/status', self._on_nav_status, reliable_qos)
         self.create_subscription(String, '/driver/sport_status', self._on_sport_status, reliable_qos)
@@ -140,9 +142,12 @@ class BenchmarkMonitorNode(Node):
         }
         self.latest_odom: Optional[Tuple[float, float, float, float, float, float]] = None
         self.latest_target_gt: Optional[Tuple[float, float]] = None
+        self._target_gt_stamp: Optional[float] = None
+        self._target_gt_speed = 0.0
         self.latest_obstacles_gt: List[Tuple[float, float]] = []
         self.latest_detections: Optional[TargetArray] = None
         self.latest_target: Optional[TargetState] = None
+        self._last_target_wall: Optional[float] = None
         self.latest_behavior: Optional[BehaviorState] = None
         self.latest_safety: Optional[SafetyStatus] = None
         self.latest_cmd_vel: Optional[Tuple[float, float, float]] = None
@@ -156,7 +161,14 @@ class BenchmarkMonitorNode(Node):
         self.behavior_history: List[int] = []
         self.safety_history: List[Tuple[bool, bool, bool, bool, int]] = []
         self.det_wall_times: List[float] = []
+        self.camera_wall_times: List[float] = []
+        self.odom_wall_times: List[float] = []
+        self.target_gt_wall_times: List[float] = []
         self.cmd_wall_times: List[float] = []
+        self.behavior_wall_times: List[float] = []
+        self.target_wall_times: List[float] = []
+        self.command_events = []
+        self.backend_events = []
         self.dash_visual_fps: List[float] = []
         self.dash_control_hz: List[float] = []
         self.dash_latency_ms: List[float] = []
@@ -169,6 +181,7 @@ class BenchmarkMonitorNode(Node):
         self.det_to_fusion_latencies_ms: List[float] = []
         self.e2e_control_latencies_ms: List[float] = []
         self.window_start_wall: Optional[float] = None
+        self.window_end_wall: Optional[float] = None
         self.window_start_sim: Optional[float] = None
 
     def sim_time_sec(self) -> float:
@@ -190,6 +203,7 @@ class BenchmarkMonitorNode(Node):
     def stop_window(self) -> None:
         with self._lock:
             self._recording = False
+            self.window_end_wall = time.monotonic()
 
     def _record_sample_locked(self) -> None:
         if not self._recording:
@@ -215,6 +229,8 @@ class BenchmarkMonitorNode(Node):
         cmd_vx = self.latest_cmd_vel[0] if self.latest_cmd_vel else 0.0
         cmd_wz = self.latest_cmd_vel[2] if self.latest_cmd_vel else 0.0
         cmd_spd = math.hypot(self.latest_cmd_vel[0], self.latest_cmd_vel[1]) if self.latest_cmd_vel else 0.0
+        target_fresh = (self._last_target_wall is not None
+                        and 0.0 <= now_w - self._last_target_wall <= 0.50)
 
         self.samples.append(
             SamplePoint(
@@ -225,7 +241,7 @@ class BenchmarkMonitorNode(Node):
                 target_gt_xy=self.latest_target_gt,
                 target_dist=float(self.latest_target.distance) if self.latest_target else None,
                 target_bearing=float(self.latest_target.bearing) if self.latest_target else None,
-                target_valid=bool(self.latest_target.distance_valid) if self.latest_target else False,
+                target_valid=target_fresh and bool(self.latest_target.distance_valid) if self.latest_target else False,
                 target_id=int(self.latest_target.target_id) if self.latest_target else -1,
                 reid_sim=float(self.latest_target.reid_similarity) if self.latest_target else 0.0,
                 behavior_state=int(self.latest_behavior.state) if self.latest_behavior else -1,
@@ -241,6 +257,8 @@ class BenchmarkMonitorNode(Node):
         now_w = time.monotonic()
         with self._lock:
             self.counts['camera'] += 1
+            if self._recording:
+                self.camera_wall_times.append(now_w)
             key = _stamp_key(msg.header.stamp)
             self._img_wall_by_stamp[key] = now_w
             if len(self._img_wall_by_stamp) > 200:
@@ -258,13 +276,26 @@ class BenchmarkMonitorNode(Node):
         yaw = _quat_to_yaw(q.x, q.y, q.z, q.w)
         with self._lock:
             self.counts['odom'] += 1
+            if self._recording:
+                self.odom_wall_times.append(time.monotonic())
             self.latest_odom = (float(p.x), float(p.y), yaw, float(tw.linear.x), float(tw.linear.y), float(tw.angular.z))
             self._record_sample_locked()
 
     def _on_target_gt(self, msg: PoseStamped) -> None:
         with self._lock:
             self.counts['target_gt'] += 1
-            self.latest_target_gt = (float(msg.pose.position.x), float(msg.pose.position.y))
+            if self._recording:
+                self.target_gt_wall_times.append(time.monotonic())
+            position = (float(msg.pose.position.x), float(msg.pose.position.y))
+            stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+            if self.latest_target_gt is not None and self._target_gt_stamp is not None:
+                elapsed = stamp - self._target_gt_stamp
+                if 0.0 < elapsed <= 0.5:
+                    self._target_gt_speed = math.hypot(
+                        position[0] - self.latest_target_gt[0],
+                        position[1] - self.latest_target_gt[1]) / elapsed
+            self.latest_target_gt = position
+            self._target_gt_stamp = stamp
 
     def _on_obstacles_gt(self, msg: PoseArray) -> None:
         with self._lock:
@@ -292,10 +323,12 @@ class BenchmarkMonitorNode(Node):
         with self._lock:
             self.counts['target'] += 1
             self.latest_target = msg
+            self._last_target_wall = now_w
             key = _stamp_key(msg.header.stamp)
             det_w = self._det_wall_by_stamp.get(key)
             img_w = self._img_wall_by_stamp.get(key)
             if self._recording:
+                self.target_wall_times.append(now_w)
                 if det_w is not None and 0.0 <= (now_w - det_w) <= 2.0:
                     self.det_to_fusion_latencies_ms.append((now_w - det_w) * 1000.0)
                 if img_w is not None:
@@ -310,6 +343,7 @@ class BenchmarkMonitorNode(Node):
             self.counts['behavior'] += 1
             self.latest_behavior = msg
             if self._recording:
+                self.behavior_wall_times.append(time.monotonic())
                 st = int(msg.state)
                 if not self.behavior_history or self.behavior_history[-1] != st:
                     self.behavior_history.append(st)
@@ -349,11 +383,25 @@ class BenchmarkMonitorNode(Node):
             self.latest_cmd_vel = (float(msg.linear.x), float(msg.linear.y), float(msg.angular.z))
             if self._recording:
                 self.cmd_wall_times.append(now_w)
+                self.command_events.append((now_w, *self.latest_cmd_vel, self._motion_expected_locked()))
                 if self._pending_target_wall is not None:
                     _tgt_w, img_w, _det_w = self._pending_target_wall
                     if img_w is not None and 0.0 <= (now_w - img_w) <= 2.5:
                         self.e2e_control_latencies_ms.append((now_w - img_w) * 1000.0)
                     self._pending_target_wall = None
+
+    def _motion_expected_locked(self) -> bool:
+        # The system under test cannot excuse its own unexpected IDLE state.
+        # These workloads have no operator stop; actual actor dwell is excluded
+        # by the ground-truth speed, not by the controller's chosen state.
+        return self._target_gt_speed > 0.08
+
+    def _on_backend_cmd(self, msg: Twist) -> None:
+        with self._lock:
+            if self._recording:
+                self.backend_events.append((time.monotonic(), float(msg.linear.x),
+                                            float(msg.linear.y), float(msg.angular.z),
+                                            self._motion_expected_locked()))
 
     def _on_metrics(self, msg: SystemMetrics) -> None:
         with self._lock:
@@ -384,7 +432,16 @@ class BenchmarkMonitorNode(Node):
         with self._lock:
             samples = list(self.samples)
             det_t = list(self.det_wall_times)
+            camera_t = list(self.camera_wall_times)
+            odom_t = list(self.odom_wall_times)
+            target_gt_t = list(self.target_gt_wall_times)
             cmd_t = list(self.cmd_wall_times)
+            behavior_t = list(self.behavior_wall_times)
+            target_t = list(self.target_wall_times)
+            command_events = list(self.command_events)
+            backend_events = list(self.backend_events)
+            window_start = self.window_start_wall
+            window_end = self.window_end_wall if self.window_end_wall is not None else time.monotonic()
             lat_cam_det = list(self.cam_to_det_latencies_ms)
             lat_det_fus = list(self.det_to_fusion_latencies_ms)
             lat_e2e = list(self.e2e_control_latencies_ms)
@@ -421,7 +478,10 @@ class BenchmarkMonitorNode(Node):
         clearances = [s.clearance_m for s in samples if math.isfinite(s.clearance_m)]
         collisions = sum(1 for c in clearances if c < 0.0)
         odom_pts = [s.odom_xyyaw for s in samples if s.odom_xyyaw is not None]
+        gt_target_y = [s.target_gt_xy[1] for s in samples if s.target_gt_xy is not None]
         disp_m = 0.0
+        path_m = sum(math.hypot(b[0] - a[0], b[1] - a[1])
+                     for a, b in zip(odom_pts, odom_pts[1:]))
         max_abs_y = 0.0
         yaw_span = 0.0
         if len(odom_pts) >= 2:
@@ -444,13 +504,29 @@ class BenchmarkMonitorNode(Node):
             'camera_to_perception_ms': _mean(lat_cam_det),
             'perception_to_fusion_ms': _mean(lat_det_fus),
             'perception_to_control_ms': _mean(lat_e2e),
+            'perception_to_control_p95_ms': percentile(lat_e2e, 0.95),
+            'perception_to_control_max_ms': max(lat_e2e) if lat_e2e else None,
+            'command_intervals': interval_statistics(cmd_t, window_start, window_end),
+            'camera_intervals': interval_statistics(camera_t, window_start, window_end),
+            'odom_intervals': interval_statistics(odom_t, window_start, window_end),
+            'target_gt_intervals': interval_statistics(target_gt_t, window_start, window_end),
+            'detection_intervals': interval_statistics(det_t, window_start, window_end),
+            'behavior_intervals': interval_statistics(behavior_t, window_start, window_end),
+            'target_intervals': interval_statistics(target_t, window_start, window_end),
+            'backend_intervals': interval_statistics([event[0] for event in backend_events], window_start, window_end),
+            'command_motion': command_motion_statistics(command_events),
+            'backend_motion': command_motion_statistics(backend_events),
             'dashboard_latency_ms': _mean(dash_lat),
             'avg_fused_distance_error_m': _mean(valid_dist_errs),
+            'valid_fused_distance_samples': len(valid_dist_errs),
+            'fused_distance_valid_ratio': round(len(valid_dist_errs) / len(samples), 3) if samples else 0.0,
             'max_fused_distance_error_m': round(max(valid_dist_errs), 3) if valid_dist_errs else 0.0,
             'avg_gt_surface_distance_error_m': _mean(gt_surface_errs),
             'avg_abs_bearing_rad': _mean(abs_bearings),
             'robot_displacement_m': round(disp_m, 3),
+            'robot_path_length_m': round(path_m, 3),
             'max_abs_y_m': round(max_abs_y, 3),
+            'gt_target_lateral_span_m': round(max(gt_target_y) - min(gt_target_y), 3) if gt_target_y else 0.0,
             'yaw_span_rad': round(yaw_span, 3),
             'tracked_ratio': tracked_ratio,
             'behavior_states_visited': beh_hist,

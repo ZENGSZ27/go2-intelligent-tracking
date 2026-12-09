@@ -125,6 +125,49 @@ def test_sport_odom_estimator_planar_and_body_tf():
     assert tf_base.transform.translation.z == pytest.approx(0.29)
 
 
+def test_sensor_driver_stops_publishing_stale_odometry_and_recovers(monkeypatch):
+    from unittest.mock import Mock
+    from unitree_go.msg import SportModeState
+    from go2_driver.go2_sensor_driver_node import Go2SensorDriverNode
+    import go2_driver.go2_sensor_driver_node as driver_module
+
+    clock = [100.0]
+    monkeypatch.setattr(driver_module.time, 'monotonic', lambda: clock[0])
+    rclpy.init()
+    driver = Go2SensorDriverNode()
+    try:
+        driver.odom_pub = Mock()
+        driver.tf_broadcaster = Mock()
+        driver._odom_timer_cb()
+        driver.odom_pub.publish.assert_not_called()
+        driver.tf_broadcaster.sendTransform.assert_not_called()
+
+        state = SportModeState()
+        state.position = [0.0, 0.0, 0.3]
+        state.velocity = [0.1, 0.0, 0.0]
+        driver._sport_primary_cb(state)
+        driver._odom_timer_cb()
+        assert driver.odom_pub.publish.call_count == 1
+        clock[0] += 1.0
+        driver._odom_timer_cb()
+        assert driver.odom_pub.publish.call_count == 1
+        assert driver.tf_broadcaster.sendTransform.call_count == 1
+
+        # Malformed raw feedback cannot revive a stale stream.
+        state.position = [math.nan, 0.0, 0.3]
+        driver._sport_primary_cb(state)
+        driver._odom_timer_cb()
+        assert driver.odom_pub.publish.call_count == 1
+
+        state.position = [0.2, 0.0, 0.3]
+        driver._sport_primary_cb(state)
+        driver._odom_timer_cb()
+        assert driver.odom_pub.publish.call_count == 2
+    finally:
+        driver.destroy_node()
+        rclpy.shutdown()
+
+
 def test_sensor_driver_ros2_node_roundtrip():
     unitree_go = pytest.importorskip('unitree_go.msg')
     from go2_driver.go2_sensor_driver_node import Go2SensorDriverNode

@@ -116,6 +116,9 @@ def build_core_perception_fusion_behavior(
     perception_device: str,
     publish_debug_image: bool,
     auto_lock_on_start: bool,
+    enable_target_recovery: bool = True,
+    enable_padded_redetection: bool = False,
+    fusion_overrides_file: str = '',
 ) -> List:
     sim_time_str = bool_str(use_sim_time)
     model_path = resolve_perception_model_path(perception_backend)
@@ -129,12 +132,15 @@ def build_core_perception_fusion_behavior(
                 'model_path': model_path,
                 'device': perception_device,
                 'publish_debug_image': bool_str(publish_debug_image),
+                'use_ultralytics_tracker': 'true',
+                'short_gap_reassociation_sec': '0.0' if enable_target_recovery else '0.2',
+                'enable_padded_redetection': bool_str(enable_padded_redetection),
             },
         ),
         include_launch(
             'go2_fusion',
             'fusion.launch.py',
-            {'use_sim_time': sim_time_str},
+            {'use_sim_time': sim_time_str, 'overrides_file': fusion_overrides_file},
         ),
         include_launch(
             'go2_behavior',
@@ -142,6 +148,7 @@ def build_core_perception_fusion_behavior(
             {
                 'use_sim_time': sim_time_str,
                 'auto_lock_on_start': bool_str(auto_lock_on_start),
+                'enable_target_recovery': bool_str(enable_target_recovery),
             },
         ),
     ]

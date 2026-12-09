@@ -2,6 +2,7 @@
 import os
 import sys
 
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
@@ -83,6 +84,11 @@ def _launch_setup(context, *args, **kwargs):
             perception_device=perception_device,
             publish_debug_image=publish_debug,
             auto_lock_on_start=auto_lock,
+            enable_target_recovery=(planner_mode != 'v1_safety_zone'),
+            enable_padded_redetection=parse_bool(LaunchConfiguration('enable_padded_redetection').perform(context)),
+            fusion_overrides_file=(os.path.join(
+                get_package_share_directory('go2_fusion'), 'config',
+                'fusion_kinematic_overrides.yaml') if sim_mode == 'kinematic' else ''),
         )
     )
 
@@ -212,6 +218,7 @@ def generate_launch_description():
             description='Auto-lock primary person on behavior startup',
         ),
         DeclareLaunchArgument('publish_debug_image', default_value='true', description='Publish /perception/debug_image'),
+        DeclareLaunchArgument('enable_padded_redetection', default_value='false', description='Experimental current-frame padded YOLO second pass (V1 native tracker only)'),
         DeclareLaunchArgument('dashboard_port', default_value='8080', description='Dashboard HTTP/WS port'),
         DeclareLaunchArgument('odom_noise_enabled', default_value='false', description='Enable odom drift/noise in sim'),
         DeclareLaunchArgument('target_speed_mps', default_value='0.28', description='Simulated target person speed (m/s)'),

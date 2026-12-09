@@ -1,0 +1,8 @@
+{
+  "diagnostic_only": true,
+  "adopted": false,
+  "camera_publisher_reliability": "BEST_EFFORT (observed live)",
+  "camera_publisher_history": "UNKNOWN (Fast DDS discovery)",
+  "requested_history": "keep_last(1) in SDF",
+  "note": "The first runtime check also demanded discovery depth=1, but discovery does not expose it; its FAIL is an instrumentation limitation. Other sustained-motion and tracking criteria also failed; no result was changed to PASS."
+}

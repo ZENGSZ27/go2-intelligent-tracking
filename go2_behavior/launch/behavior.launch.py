@@ -14,6 +14,7 @@ def generate_launch_description():
 
     use_sim_time_arg = DeclareLaunchArgument('use_sim_time', default_value='true')
     auto_lock_arg = DeclareLaunchArgument('auto_lock_on_start', default_value='false')
+    recovery_arg = DeclareLaunchArgument('enable_target_recovery', default_value='true')
     params_arg = DeclareLaunchArgument('params_file', default_value=default_params)
 
     behavior_node = Node(
@@ -26,6 +27,7 @@ def generate_launch_description():
             {
                 'use_sim_time': LaunchConfiguration('use_sim_time'),
                 'auto_lock_on_start': LaunchConfiguration('auto_lock_on_start'),
+                'enable_target_recovery': LaunchConfiguration('enable_target_recovery'),
             },
         ],
     )
@@ -33,6 +35,7 @@ def generate_launch_description():
     return LaunchDescription([
         use_sim_time_arg,
         auto_lock_arg,
+        recovery_arg,
         params_arg,
         behavior_node,
     ])

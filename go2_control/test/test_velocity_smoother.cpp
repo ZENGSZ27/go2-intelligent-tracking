@@ -152,6 +152,79 @@ TEST(VelocitySmootherTest, WatchdogTimeoutBypassAndBehaviorArbitration) {
   EXPECT_EQ(dec.reason, "BEHAVIOR_ESTOP");
 }
 
+TEST(VelocitySmootherTest, LowSpeedCommandsDoNotStickAtZeroDuringRamp) {
+  for (const double target : {0.01, -0.01, 0.03, -0.03}) {
+    VelocitySmoother smoother(makeSmootherConfig());
+    const auto first = smoother.step(Twist2D{target, 0.0, 0.0}, 0.02, false);
+    EXPECT_GT(first.output_cmd.vx * target, 0.0) << "target=" << target;
+    for (int i = 0; i < 250; ++i) {
+      smoother.step(Twist2D{target, 0.0, 0.0}, 0.02, false);
+    }
+    EXPECT_NEAR(smoother.currentVelocity().vx, target, 1e-4);
+  }
+}
+
+TEST(VelocitySmootherTest, ActualOutputRampRespectsSampledJerkLimit) {
+  const auto cfg = makeSmootherConfig();
+  VelocitySmoother smoother(cfg);
+  double previous_velocity = 0.0;
+  double previous_acceleration = 0.0;
+  for (int i = 0; i < 10; ++i) {
+    const auto result = smoother.step(Twist2D{0.1, 0.0, 0.0}, 0.02, false);
+    const double acceleration = (result.output_cmd.vx - previous_velocity) / 0.02;
+    const double jerk = (acceleration - previous_acceleration) / 0.02;
+    EXPECT_LE(std::abs(jerk), cfg.vx_axis.max_jerk + 1e-6) << "step=" << i;
+    previous_velocity = result.output_cmd.vx;
+    previous_acceleration = acceleration;
+  }
+}
+
+TEST(VelocitySmootherTest, SampledVelocityRemainsSmoothThroughSettlingAndReversals) {
+  const auto cfg = makeSmootherConfig();
+  VelocitySmoother smoother(cfg);
+  double previous_velocity = 0.0;
+  double previous_acceleration = 0.0;
+  double maximum_jerk = 0.0;
+  for (const double target : {0.01, 0.03, 0.1, 0.03, 0.0, -0.03, -0.1, 0.0}) {
+    for (int i = 0; i < 150; ++i) {
+      const auto result = smoother.step(Twist2D{target, 0.0, 0.0}, 0.02, false);
+      const double acceleration = (result.output_cmd.vx - previous_velocity) / 0.02;
+      maximum_jerk = std::max(maximum_jerk,
+                            std::abs(acceleration - previous_acceleration) / 0.02);
+      previous_velocity = result.output_cmd.vx;
+      previous_acceleration = acceleration;
+    }
+    EXPECT_NEAR(previous_velocity, target, 1e-4);
+  }
+  EXPECT_LE(maximum_jerk, cfg.vx_axis.max_jerk + 1e-6);
+}
+
+TEST(VelocitySmootherTest, OperatorStopsAndUpstreamTimeoutsImmediatelyResetMotion) {
+  for (const auto state : {bs::STATE_IDLE, bs::STATE_PAUSED, bs::STATE_ESTOP,
+                           bs::STATE_FAULT}) {
+    SmootherSourceInput src;
+    src.has_behavior = true;
+    src.behavior_age_sec = 0.01;
+    src.behavior_state = state;
+    src.has_planning = true;
+    src.planning_age_sec = 0.01;
+    src.planning_cmd = Twist2D{0.3, 0.1, 0.4};
+    const auto decision = arbitrateSmootherInput(src);
+    EXPECT_TRUE(decision.hard_zero_immediate) << "state=" << state;
+  }
+
+  SmootherSourceInput src;
+  src.has_behavior = true;
+  src.behavior_age_sec = 0.7;
+  src.behavior_state = bs::STATE_TRACKING;
+  EXPECT_TRUE(arbitrateSmootherInput(src).hard_zero_immediate);
+  src.has_behavior = false;
+  EXPECT_TRUE(arbitrateSmootherInput(src).hard_zero_immediate);
+  src.has_behavior = true;
+  src.behavior_age_sec = 0.01;
+  EXPECT_TRUE(arbitrateSmootherInput(src).hard_zero_immediate);
+}
+
 int main(int argc, char** argv) {
   testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

@@ -1,5 +1,5 @@
 import os
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -11,7 +11,7 @@ from launch.actions import (
 )
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, FindExecutable, LaunchConfiguration
+from launch.substitutions import Command, EnvironmentVariable, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -72,17 +72,26 @@ def _launch_setup(context, *args, **kwargs):
         value_type=str,
     )
 
+    server_actions = []
+    if LaunchConfiguration('monotonic_gazebo_clock').perform(context).lower() == 'true':
+        clock_library = os.path.join(
+            get_package_prefix('go2_simulation'), 'lib', 'libgo2_gazebo_monotonic_clock.so')
+        if not os.path.isfile(clock_library):
+            raise RuntimeError(f'Gazebo monotonic clock library is missing: {clock_library}')
+        server_actions.append(SetEnvironmentVariable(
+            'LD_PRELOAD', [clock_library, ' ', EnvironmentVariable('LD_PRELOAD', default_value='')]))
+    server_actions.append(IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(pkg_gazebo_ros, 'launch', 'gzserver.launch.py')
+        ),
+        launch_arguments={
+            'server_required': 'true',
+            'world': world_path,
+        }.items(),
+    ))
     actions = [
         SetEnvironmentVariable('GAZEBO_MODEL_DATABASE_URI', ''),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(
-                os.path.join(pkg_gazebo_ros, 'launch', 'gzserver.launch.py')
-            ),
-            launch_arguments={
-                'server_required': 'true',
-                'world': world_path,
-            }.items(),
-        ),
+        GroupAction(scoped=True, actions=server_actions),
     ]
 
     if not headless:
@@ -265,6 +274,11 @@ def generate_launch_description():
             'headless',
             default_value='true',
             description='Run Gazebo headless (true=gzserver only, false=with gzclient)',
+        ),
+        DeclareLaunchArgument(
+            'monotonic_gazebo_clock',
+            default_value='true',
+            description='Pace Gazebo Classic with a monotonic clock across system time corrections',
         ),
         DeclareLaunchArgument(
             'sim_mode',
