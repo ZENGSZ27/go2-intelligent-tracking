@@ -171,7 +171,10 @@ setsid python3 -m go2_tests.p2_record --duration "$duration" --scenario "$scenar
     --light "$light" --output "$out/evidence" --reference "$follow_distance" \
     --target-mode "$mode" --ready-file "$out/recorder-ready" >"$out/record.log" 2>&1 </dev/null &
 recorder_pid=$!
-for unused in {1..140}; do
+recorder_wait_ticks=140
+# Static/light tests have no valid-target wait to absorb Gazebo cold-start time.
+if [[ "$scenario" == static ]]; then recorder_wait_ticks=420; fi
+for ((attempt=0; attempt<recorder_wait_ticks; attempt++)); do
     [[ -e "$out/recorder-ready" ]] && break
     kill -0 "$recorder_pid" 2>/dev/null || break
     sleep .25

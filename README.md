@@ -21,7 +21,7 @@ ros2 launch go2_bringup p2_demo.launch.py scenario:=straight headless:=true
 - 关闭手动仿真后再运行自动采数：`bash scripts/run_p2_trial.sh straight /tmp/p2-straight-1 60 person normal`。逐次跑 `straight`、`curve`、`stop_and_go`，用不同输出路径；另测 `loss_short`、`loss_long`。仿真结果、离线图像结果与实测卷尺数据分开填写。不要并行启动多个 Gazebo。
 - 仿真急停命令：`ros2 service call /safety/estop go2_interfaces/srv/SafetyEstop "{engage: true, reason: P2_DEMO}"`；查 `/cmd_vel` 为零后，释放用相同服务、`engage: false`。释放不等于重新启用，必须再调用 `/p2/enable`。
 - 丢失后若目标重新出现却被上游分配了新 ID，P2 不会把它当原目标。需要换人时，先停止，然后执行 `ros2 param set /p2_person_range selected_target_id <id>`（`-1` 表示重新等待唯一候选），确认后再启用。
-- 固定距离试验可以用 `GO2_P2_STATIC_X_M=3.2 bash scripts/run_p2_trial.sh static /tmp/p2-range-32 12 person normal`。这里的 3.2 是模型的世界坐标，不是相机深度。完整指标定义见 [P2 测试与评分记录](docs/P2_EVALUATION.md)。
+- 固定距离试验可以用 `GO2_P2_STATIC_X_M=3.2 bash scripts/run_p2_trial.sh static /tmp/p2-range-32 12 person normal`。这里的 3.2 是模型的世界坐标，不是相机深度。完整指标定义见 [P2 测试与评分记录](docs/P2_EVALUATION.md)。 已完成的实测仿真记录见 [P2 Gazebo 结果](docs/P2_GAZEBO_RESULTS.md)。
 
 基于 ROS 2 Humble 的四足机器人跟随工程，包含 YOLOv8n 视觉检测、ByteTrack 多目标关联、相机与激光雷达融合、跟随控制、速度平滑、安全监督、Gazebo 仿真、手势交互和网页控制台。
 
