@@ -23,6 +23,8 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'p2_person_range_node = go2_perception.p2_person_range_node:main',
+            'p2_vision_node = go2_perception.p2_vision_node:main',
             'yolo_bytetrack_node = go2_perception.yolo_bytetrack_node:main',
         ],
     },

@@ -51,6 +51,12 @@ install(PROGRAMS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+install(PROGRAMS
+  scripts/p2_board_driver.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME p2_board_driver
+)
+
 # Install extension-less symlinks/wrappers? No, install clean aliases too if invoked without .py
 install(PROGRAMS
   scripts/sim_state_adapter.py

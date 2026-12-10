@@ -23,6 +23,7 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'p2_follow_node = go2_behavior.p2_follow_node:main',
             'behavior_manager_node = go2_behavior.behavior_manager_node:main',
         ],
     },

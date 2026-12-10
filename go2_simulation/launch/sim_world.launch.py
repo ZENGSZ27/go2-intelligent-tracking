@@ -222,26 +222,27 @@ def _launch_setup(context, *args, **kwargs):
     enable_dyn = (dyn_obs_arg == 'true') or (dyn_obs_arg == 'auto' and is_dynamic_world)
     enable_distractor = (trajectory == 'multi_target_cross') or is_dynamic_world
 
-    actions.append(
-        Node(
-            package='go2_simulation',
-            executable='target_actor_controller',
-            name='target_actor_controller',
-            output='screen',
-            parameters=[{
-                'use_sim_time': use_sim_time,
-                'trajectory': trajectory,
-                'manage_obstacles': enable_dyn,
-                'enable_distractor': enable_distractor,
-                'startup_delay_sec': float(
-                    LaunchConfiguration('startup_delay_sec').perform(context)
-                ),
-                'target_speed_mps': float(
-                    LaunchConfiguration('target_speed_mps').perform(context)
-                ),
-            }],
+    if LaunchConfiguration('enable_target_actor').perform(context).strip().lower() == 'true':
+        actions.append(
+            Node(
+                package='go2_simulation',
+                executable='target_actor_controller',
+                name='target_actor_controller',
+                output='screen',
+                parameters=[{
+                    'use_sim_time': use_sim_time,
+                    'trajectory': trajectory,
+                    'manage_obstacles': enable_dyn,
+                    'enable_distractor': enable_distractor,
+                    'startup_delay_sec': float(
+                        LaunchConfiguration('startup_delay_sec').perform(context)
+                    ),
+                    'target_speed_mps': float(
+                        LaunchConfiguration('target_speed_mps').perform(context)
+                    ),
+                }],
+            )
         )
-    )
 
     if rviz_flag:
         actions.append(
