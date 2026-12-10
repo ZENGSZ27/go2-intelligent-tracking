@@ -69,13 +69,33 @@ class TestP2Fixture(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     lighting.make_world(WORLD, out, preset)
 
-    def test_person_uses_original_trajectory_and_geometry(self):
+    def test_person_course_progress_without_return_and_with_room_clearance(self):
+        for mode in ('straight', 'curve', 'stop_and_go'):
+            for speed in (0.05, 0.15, 0.30):
+                frames = [fixture_frame('person', mode, i / 10, speed) for i in range(2101)]
+                self.assertTrue(all(a.x <= b.x for a, b in zip(frames, frames[1:])))
+                self.assertTrue(all(2.2 <= f.x <= 11.2 and abs(f.y) <= 1.0 for f in frames))
+                self.assertGreater(frames[600].x, frames[0].x + 1.0)
+                self.assertTrue(all(abs(f.yaw) < 0.30 for f in frames))
+        self.assertEqual(fixture_frame('person', 'stop_and_go', 4.0).x,
+                         fixture_frame('person', 'stop_and_go', 6.99).x)
+        self.assertGreater(fixture_frame('person', 'stop_and_go', 8).x,
+                           fixture_frame('person', 'stop_and_go', 7).x)
+        self.assertGreater(fixture_frame('person', 'curve', 28).y, 0.5)
+        self.assertEqual(fixture_frame('person', 'straight', 105).phase, 'end_hold')
+
+    def test_v1_return_retained_as_explicit_stress_case(self):
         from go2_simulation.trajectories import compute_target_pose
-        for scenario in ('straight', 'curve', 'static', 'stop_and_go'):
-            for t in (0., 1.1, 6., 35., 72.):
-                q = compute_target_pose(scenario, t, 0.15)
-                actual = fixture_frame('person', scenario, t)
-                self.assertEqual((actual.x, actual.y, actual.z, actual.yaw), (q[0], q[1], q[2], q[5]))
+        for t in (0., 6., 35., 40., 72.):
+            ref = compute_target_pose('straight', t, 0.15)
+            actual = fixture_frame('person', 'return_stress', t)
+            self.assertEqual((actual.x, actual.y, actual.yaw), (ref[0], ref[1], ref[5]))
+        self.assertLess(fixture_frame('person', 'return_stress', 40).x,
+                        fixture_frame('person', 'return_stress', 35).x)
+        with self.assertRaises(ValueError):
+            fixture_frame('board', 'return_stress', 2)
+
+    def test_person_original_geometry_and_disappearances(self):
         world = ET.parse(ROOT / 'worlds' / 'tracking_open.world').getroot().find('world')
         self.assertEqual(world.findtext("model[@name='target_person']/link/visual/geometry/mesh/uri"),
                          'file://media/models/stand.dae')

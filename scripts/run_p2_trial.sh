@@ -65,7 +65,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-follow_distance="${GO2_P2_FOLLOW_DISTANCE_M:-1.5}"
+follow_distance="${GO2_P2_FOLLOW_DISTANCE_M:-2.2}"
 target_height="${GO2_P2_TARGET_HEIGHT_M:-1.70}"
 world_args=()
 if [[ -n "${GO2_P2_STATIC_X_M:-}" ]]; then world_args+=("static_x_m:=$GO2_P2_STATIC_X_M"); fi

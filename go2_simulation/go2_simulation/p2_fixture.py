@@ -1,4 +1,4 @@
-"""Deterministic board poses in the P2 Gazebo room, never an input to control."""
+"""Deterministic person and board poses in the P2 Gazebo rooms, never an input to control."""
 from dataclasses import dataclass
 import math
 
@@ -50,20 +50,40 @@ def board_frame(scenario: str, elapsed_s: float, speed_mps: float = 0.15) -> Fra
     return Frame(BOARD_X + travel, y, 30.0 if hidden else BOARD_Z, phase)
 
 def fixture_frame(kind: str, scenario: str, elapsed_s: float, speed_mps: float = 0.15) -> Frame:
-    """Actual V1 person trajectories for normal trials; removal events control visibility only."""
-    base = board_frame(scenario, elapsed_s, speed_mps)  # shared parameter checks/event phases
-    if kind == 'board':
+    """P2 forward guide trials; the V1 ping-pong is a separate stress case."""
+    check = 'straight' if scenario == 'return_stress' else scenario
+    base = board_frame(check, elapsed_s, speed_mps)  # validates time, speed, scenario
+    if kind == 'board' and scenario != 'return_stress':
         return base
     if kind != 'person':
-        raise ValueError('target_kind must be person or board')
-    from go2_simulation.trajectories import compute_target_pose
+        raise ValueError('return_stress is person-only; target_kind must be person or board')
+    if scenario == 'static':
+        return Frame(2.2, 0.0, 0.0, 'static')
+    if scenario == 'return_stress' or scenario in HIDE_LENGTH:
+        # Preserve historical V1 negative control and P2 removal/recovery timing.
+        from go2_simulation.trajectories import compute_target_pose
+        t = elapsed_s
+        if scenario in HIDE_LENGTH:
+            t -= min(max(0.0, t - HIDE_START), HIDE_LENGTH[scenario])
+        x, y, _z, vx, vy, yaw = compute_target_pose('straight', t, speed_mps)
+        phase = base.phase if scenario in HIDE_LENGTH else (
+            'moving' if math.hypot(vx, vy) > 1e-6 else 'dwell')
+        return Frame(x, y, 30.0 if phase == 'removed' else 0.0, phase, yaw)
 
-    if scenario in HIDE_LENGTH:
-        base_time = elapsed_s - min(max(0.0, elapsed_s - HIDE_START), HIDE_LENGTH[scenario])
-        mode = 'straight'
-    else:
-        base_time, mode = elapsed_s, scenario
-    x, y, _z, vx, vy, yaw = compute_target_pose(mode, base_time, speed_mps)
-    phase = base.phase if scenario in HIDE_LENGTH else (
-        'static' if scenario == 'static' else ('moving' if math.hypot(vx, vy) > 1e-6 else 'dwell'))
-    return Frame(x, y, 30.0 if phase == 'removed' else 0.0, phase, yaw)
+    # The guide proceeds eastward; a turn-around into the following robot is
+    # not a normal guide trial. Freeze before the east wall at world x=12.0.
+    moving_t = elapsed_s
+    dwell = False
+    if scenario == 'stop_and_go':
+        cycle, local = divmod(elapsed_s, 7.0)
+        moving_t = 4.0 * cycle + min(local, 4.0)
+        dwell = local >= 4.0
+    d = min(9.0, speed_mps * moving_t)
+    x = min(11.2, 2.2 + d)
+    y, yaw = 0.0, 0.0
+    if scenario == 'curve':
+        # Gentle S-curve, zero initial heading. Tangent yaw from dy/dx;
+        # neither position nor orientation reads the robot pose.
+        y = 0.48 * (1.0 - math.cos(d / 1.7))
+        yaw = math.atan((0.48 / 1.7) * math.sin(d / 1.7))
+    return Frame(x, y, 0.0, 'end_hold' if d >= 9.0 else ('dwell' if dwell else 'moving'), yaw)

@@ -16,7 +16,7 @@ ros2 launch go2_bringup p2_demo.launch.py scenario:=straight headless:=true
 
 - 同样配置环境的第二个终端观察 `ros2 topic echo /p2/target`。场景只有一个可用人体检测时可自动选择 ID，但机器人默认不运动。确认目标和场地后，运行 `ros2 service call /p2/enable std_srvs/srv/SetBool '{data: true}'`，再运行 `ros2 service call /p2/fixture/start std_srvs/srv/Trigger '{}'` 启动目标轨迹。
 - 停止：`ros2 service call /p2/enable std_srvs/srv/SetBool '{data: false}'`；仿真硬停用 `/safety/estop`，释放后不能依靠旧命令重新运动。
-- 默认按已知站立高度 `target_height_m:=1.70` 估距；这是配置假设，不是对现场任意人员的实测。指定 ID 用 `selected_target_id:=<id>`。跟随距离用 `follow_distance_m:=1.5`；没有同 ID 的新观测时不能用另一个人的框接续。
+- 默认按已知站立高度 `target_height_m:=1.70` 估距；这是配置假设，不是对现场任意人员的实测。指定 ID 用 `selected_target_id:=<id>`。跟随距离用 `follow_distance_m:=2.2`（仿真留出宽视野余量，可配置）；没有同 ID 的新观测时不能用另一个人的框接续。
 - 人体模式沿用 V1 的本地 YOLOv8n 权重，默认路径 `~/go2_tracking_assets/yolov8n.pt`，可用 `perception_device:=cpu` 运行（延时需重新评估）。彩色展板备选 `target_mode:=board` 不需要模型。仿真雷达只提供安全扫描，不能进入单目测距计算。
 - 关闭手动仿真后再运行自动采数：`bash scripts/run_p2_trial.sh straight /tmp/p2-straight-1 60 person normal`。逐次跑 `straight`、`curve`、`stop_and_go`，用不同输出路径；另测 `loss_short`、`loss_long`。仿真结果、离线图像结果与实测卷尺数据分开填写。不要并行启动多个 Gazebo。
 - 仿真急停命令：`ros2 service call /safety/estop go2_interfaces/srv/SafetyEstop "{engage: true, reason: P2_DEMO}"`；查 `/cmd_vel` 为零后，释放用相同服务、`engage: false`。释放不等于重新启用，必须再调用 `/p2/enable`。

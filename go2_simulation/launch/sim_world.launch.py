@@ -222,7 +222,7 @@ def _launch_setup(context, *args, **kwargs):
     enable_dyn = (dyn_obs_arg == 'true') or (dyn_obs_arg == 'auto' and is_dynamic_world)
     enable_distractor = (trajectory == 'multi_target_cross') or is_dynamic_world
 
-    if LaunchConfiguration('enable_target_actor').perform(context).strip().lower() == 'true':
+    if LaunchConfiguration('enable_target_actor', default='true').perform(context).strip().lower() == 'true':
         actions.append(
             Node(
                 package='go2_simulation',
