@@ -38,19 +38,17 @@ flowchart LR
 | 安全与执行 | `go2_safety`、`go2_simulation`、`go2_driver` | `/safety/status`、`/safety/estop`；经安全监督的 `/cmd_vel` 交给执行端 |
 | 启动与验收 | `go2_bringup`、`go2_tests`、P2 验收脚本 | 选择版本、场景和运行配置；记录目标 ID、速度、中断与接触证据 |
 
-完整消息类型、TF 和配置约定见[原接口与架构规范](ARCHITECTURE_SPEC.md)。总览按当前三版入口描述，不替代该规范。
+完整消息类型、TF 和配置约定见[接口与架构规范](ARCHITECTURE_SPEC.md)。
 
-## 三版差异与启动入口
+## 分版本的启动入口
 
 | 版本 | 设计重点与行为 | 用于复现的入口与证据 |
 | --- | --- | --- |
-| [V1 发布分支](https://github.com/ZENGSZ27/go2-intelligent-tracking/tree/release/go2-v1) · `6bc3df0` | 基础锁定跟随、融合测距和安全停车。V1 模式用 `v1_safety_zone`；丢失超时后手动重锁，不按 P2 的 15 秒原地搜索处理。 | [`tracking_sim.launch.py`](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/6bc3df0e995016ffe8672c2ef4c26193529b47ac/go2_bringup/launch/tracking_sim.launch.py) · [V1 验收指南](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/6bc3df0e995016ffe8672c2ef4c26193529b47ac/docs/V1_ACCEPTANCE_GUIDE.md) |
-| [V2 发布分支](https://github.com/ZENGSZ27/go2-intelligent-tracking/tree/release/go2-v2) · `b1d8c9f` | 延续 V1 的感知与安全链，演示用 `v2_dwa`，重点是横穿、堵道解除和遮挡时不认错人。课设版验证开路后恢复，但不保证后续一直锁定。 | [`v2_demo.launch.py`](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/b1d8c9fe64a0f368c84d98191bcc96fdaa68cd71/go2_bringup/launch/v2_demo.launch.py) · [V2 验收摘要](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/b1d8c9fe64a0f368c84d98191bcc96fdaa68cd71/docs/V2_ACCEPTANCE_SUMMARY.md) |
-| [P2 发布分支](https://github.com/ZENGSZ27/go2-intelligent-tracking/tree/release/go2-p2) · `e80ce79` | 默认用 V1 融合与跟踪 ID；另有纯单目模式。目标丢失后先停，再低速原地搜索，默认 15 秒；只接受原 ID，超时保持停车。 | [`p2_demo.launch.py`](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/e80ce79e197f0e4f61461941acb8e37954c02402/go2_bringup/launch/p2_demo.launch.py) · [P2 Gazebo 结果](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/e80ce79e197f0e4f61461941acb8e37954c02402/docs/P2_GAZEBO_RESULTS.md) |
+| V1 · `6bc3df0` | 基础锁定跟随、融合测距和安全停车。V1 模式用 `v1_safety_zone`；丢失超时后手动重锁，不按 P2 的 15 秒原地搜索处理。 | [`tracking_sim.launch.py`](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/6bc3df0e995016ffe8672c2ef4c26193529b47ac/go2_bringup/launch/tracking_sim.launch.py) · [V1 验收指南](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/6bc3df0e995016ffe8672c2ef4c26193529b47ac/docs/V1_ACCEPTANCE_GUIDE.md) |
+| V2 · `b1d8c9f` | 延续 V1 的感知与安全链，演示用 `v2_dwa`，重点是横穿、堵道解除和遮挡时不认错人。课设版验证开路后恢复，但不保证后续一直锁定。 | [`v2_demo.launch.py`](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/b1d8c9fe64a0f368c84d98191bcc96fdaa68cd71/go2_bringup/launch/v2_demo.launch.py) · [V2 验收摘要](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/b1d8c9fe64a0f368c84d98191bcc96fdaa68cd71/docs/V2_ACCEPTANCE_SUMMARY.md) |
+| P2 · `e80ce79` | 默认用 V1 融合与跟踪 ID；另有纯单目模式。目标丢失后先停，再低速原地搜索，默认 15 秒；只接受原 ID，超时保持停车。 | [`p2_demo.launch.py`](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/e80ce79e197f0e4f61461941acb8e37954c02402/go2_bringup/launch/p2_demo.launch.py) · [P2 Gazebo 结果](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/e80ce79e197f0e4f61461941acb8e37954c02402/docs/P2_GAZEBO_RESULTS.md) |
 
 ## 复现范围与交接
 
-- 环境、版本选择、启动命令与实机预检见[三版本复现手册](https://github.com/ZENGSZ27/go2-intelligent-tracking/blob/e80ce79e197f0e4f61461941acb8e37954c02402/docs/GO2_V1_V2_P2_REPRODUCTION.md)。V1 的实机入口 `tracking_real.launch.py` 在手册中仅用于禁用硬件发送的预检；V2/P2 上表入口面向仿真。**没有实机运动或 CHAMP 步态验收结论。**
-- P2 早期单目、4 秒搜索版本的三场景结果，不能算作现默认融合、15 秒配置的验证。后者已有 25 秒直线与长丢失停车记录；短丢失找回原 ID、三场景全量回归都没有在这个配置上确认。
+- 环境、启动命令与实机只读预检见[三版本复现手册](GO2_V1_V2_P2_REPRODUCTION.md)。当前验证范围与验收证据见[入口页](../README.md#选版本)。
 - 排查顺序：先确认实际启动的版本、ROS 域和安装环境；再沿“图像/点云 → 检测 ID → 目标位置 → 上游速度 → 安全状态 → 最终速度”读取数据。先查停车原因，不用改阈值来掩盖配置或输入问题。
-- 本轮只建立阅读入口。现有版本、代码、接口、启动参数和验收条件不调整。
