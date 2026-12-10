@@ -1,9 +1,9 @@
-"""P2 monocular metric range from the V1 YOLO/ByteTrack person's full body box.
+"""Select the V1 canonical person ID and expose fused or monocular range.
 
 The detector's published (canonical) ID is retained; never relabel a new ID as
 the old subject. Requires an upright subject, known physical height and fully
 visible head/feet. Bent postures, partial occlusions and loose boxes bias range.
-No fusion, lidar, model pose or truth is used to estimate the range.
+The monocular mode does not use fusion, lidar, model pose, or truth.
 """
 from collections import deque
 import math
@@ -34,6 +34,16 @@ def select_person(targets, selected_id):
               and math.isfinite(t.confidence) and 0 < t.confidence <= 1]
     matches = people if selected_id == -1 else [t for t in people if t.target_id == selected_id]
     return matches[0] if len(matches) == 1 else None
+
+
+def valid_fused_target(target, base_frame, source_stamp):
+    if target is None or not target.distance_valid or target.header.frame_id != base_frame:
+        return False
+    p = target.position_3d
+    return (target.header.stamp == source_stamp
+            and target.distance > 0 and p.x > 0
+            and all(math.isfinite(x) for x in (target.distance, target.bearing, p.x, p.y, p.z)))
+
 
 
 def estimate_person(bbox, camera, height, q):
@@ -78,6 +88,9 @@ class PersonRange(Node):
         def prm(k, v):
             return self.declare_parameter(k,v).value
         self.base = prm('base_frame','base_footprint')
+        self.mode = prm('range_mode','monocular')
+        if self.mode not in ('monocular', 'v1_fusion'):
+            raise ValueError('range_mode must be monocular or v1_fusion')
         self.height = prm('target_height_m',1.70)
         self.lock = prm('selected_target_id',-1)
         if self.lock != -1 and self.lock < 1 or not .3 <= self.height <= 3.:
@@ -94,7 +107,8 @@ class PersonRange(Node):
         self.z_out = self.create_publisher(Float32,'/p2/optical_depth_m',10)
         self.create_subscription(CameraInfo,prm('camera_info_topic','/camera/camera_info'),self.info,
                                  qos_profile_sensor_data)
-        self.create_subscription(TargetArray,prm('detections_topic','/perception/detections'),self.arrival,5)
+        input_topic = '/fusion/fused_detections' if self.mode == 'v1_fusion' else '/perception/detections'
+        self.create_subscription(TargetArray,prm('detections_topic',input_topic),self.arrival,5)
         self.create_timer(.01,self.drain,clock=Clock(clock_type=ClockType.STEADY_TIME))
 
         self.add_on_set_parameters_callback(self.on_params)
@@ -107,7 +121,7 @@ class PersonRange(Node):
                 if item.type_ != Parameter.Type.INTEGER or (item.value != -1 and item.value <= 0):
                     return SetParametersResult(successful=False, reason='use -1 or a positive target ID')
                 new_lock = item.value
-            elif item.name in ('base_frame','target_height_m','target_topic','detections_topic','camera_info_topic'):
+            elif item.name in ('base_frame','target_height_m','target_topic','detections_topic','camera_info_topic','range_mode'):
                 return SetParametersResult(successful=False, reason='restart node to change setup parameters')
         if new_lock is not None:
             self.queue.clear()
@@ -129,11 +143,41 @@ class PersonRange(Node):
         if stamp <= self.last_ns or stamp <= 0:
             return
         self.last_ns = stamp
+        if self.mode == 'v1_fusion':
+            self.forward_fusion(arr)
+            return
         if len(self.queue) >= 4:
             obsolete, _ = self.queue.popleft()
             self.publish(obsolete,None,None,None)
         self.queue.append((arr,time.monotonic()))
         self.drain()
+
+    def forward_fusion(self, arr):
+        target = select_person(arr.targets, self.lock)
+        if arr.header.frame_id != self.base or not valid_fused_target(target, self.base, arr.header.stamp):
+            self.publish(arr, None, None, None)
+            return
+        if self.lock == -1:
+            self.lock = target.target_id
+        # Copy V1's original range, bearing, velocity and measurement stamp unchanged.
+        self.out.publish(target)
+
+        # Only recorder geometry uses TF; never require it to forward the valid V1 estimate.
+        if self.cam_frame:
+            try:
+                tf = self.buffer.lookup_transform(self.cam_frame, self.base,
+                                                  Time.from_msg(arr.header.stamp)).transform
+                q, v, p = tf.rotation, tf.translation, target.position_3d
+                opt = transform_point((p.x,p.y,p.z), (v.x,v.y,v.z), (q.x,q.y,q.z,q.w))
+                if opt[2] > 0:
+                    point = PointStamped()
+                    point.header.stamp = arr.header.stamp
+                    point.header.frame_id = self.cam_frame
+                    point.point.x, point.point.y, point.point.z = opt
+                    self.point_out.publish(point)
+                    self.z_out.publish(Float32(data=opt[2]))
+            except (TransformException, ValueError):
+                pass
 
     def drain(self):
         while self.queue:

@@ -9,8 +9,8 @@ class Config:
     min_distance_m: float = .75
     max_linear_mps: float = .32
     max_angular_rps: float = .48
-    search_rate_rps: float = .23
-    search_timeout_sec: float = 4.
+    search_rate_rps: float = .06
+    search_timeout_sec: float = 15.
     stop_dwell_sec: float = .25
     distance_deadband_m: float = .08
     angle_deadband_rad: float = .035
@@ -58,6 +58,8 @@ class Follower:
         self.loss_start = self.arm_time = 0.
         self.missing = False
         self.last_ros = None
+        self.outward_frames = 0
+        self.radial_mps = 0.
 
     def disable(self, reason):
         self.enabled = self.running = self.confirmed = self.missing = False
@@ -65,6 +67,8 @@ class Follower:
         self.frames = 0
         self.candidate = self.identity = -1
         self.obs = None
+        self.outward_frames = 0
+        self.radial_mps = 0.
 
     def arm(self, now):
         if self.enabled:
@@ -83,7 +87,7 @@ class Follower:
         self.received[key] = now
         return True
 
-    def vision(self, stamp, ros, now, ident, distance, bearing, tracked):
+    def vision(self, stamp, ros, now, ident, distance, bearing, tracked, vx=0., vy=0.):
         if not self.accept_stamp('camera', stamp, ros, now, .35):
             return False
         valid = (tracked and ident > 0 and (self.identity < 0 or self.identity == ident)
@@ -99,10 +103,16 @@ class Follower:
             self.frames = 0
             self.candidate = -1
             self.obs = None
+            self.outward_frames = 0
+            self.radial_mps = 0.
             return True
         if self.candidate != ident:
             self.frames = 0
+            self.outward_frames = 0
             self.candidate = ident
+        radial = vx*math.cos(bearing) + vy*math.sin(bearing)
+        self.radial_mps = radial if math.isfinite(radial) and .06 <= radial <= .45 else 0.
+        self.outward_frames = min(3, self.outward_frames + 1) if self.radial_mps > 0 else 0
         self.frames += 1
         self.obs = (ident, distance, bearing)
         return True
@@ -175,11 +185,17 @@ class Follower:
         self.last_bearing = bearing
         # A proportional distance loop with mild odometry speed feedback. Never reverse.
         err = distance - c.follow_distance_m
-        if err <= c.distance_deadband_m or abs(bearing) > .45:
+        if abs(bearing) > .45 or err < 0:
             v = 0.
         else:
-            desired = min(c.max_linear_mps, .75 * err) * math.cos(bearing)
-            v = max(0., min(c.max_linear_mps, desired + .15 * (desired - self.v_actual)))
+            # Start gently when the same fresh fused target is already walking away.
+            # Monocular input has no target velocity and retains its original hold.
+            advance = (min(.12, .65 * self.radial_mps)
+                       if self.outward_frames >= 3 and abs(bearing) <= .25 else 0.)
+            correction = .75 * err if err > c.distance_deadband_m else 0.
+            desired = min(c.max_linear_mps, correction + advance) * math.cos(bearing)
+            v = (max(0., min(c.max_linear_mps, desired + .15 * (desired - self.v_actual)))
+                 if desired > 0. else 0.)
         w = 0. if abs(bearing) <= c.angle_deadband_rad else max(
             -c.max_angular_rps, min(c.max_angular_rps, 1.3 * bearing))
         return Command('FOLLOW', 'visible', ident, v, w)

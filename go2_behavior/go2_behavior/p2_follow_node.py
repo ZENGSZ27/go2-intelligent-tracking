@@ -67,7 +67,8 @@ class FollowNode(Node):
     def vision(self, msg):
         ros, now = self.times()
         fresh = self.f.vision(stamp(msg), ros, now, msg.target_id, msg.distance, msg.bearing,
-                              msg.tracking_status == TargetState.STATUS_TRACKING and msg.distance_valid)
+                              msg.tracking_status == TargetState.STATUS_TRACKING and msg.distance_valid,
+                              msg.velocity.x, msg.velocity.y)
         # Issue a zero in this callback rather than waiting a full timer period on loss/near target.
         if fresh and self.f.enabled and (self.f.obs is None or msg.distance <= self.f.cfg.min_distance_m):
             self.tick()

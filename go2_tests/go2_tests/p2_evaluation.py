@@ -124,7 +124,7 @@ class Series:
         return best if abs(t-best['t']) <= tolerance else None
 
 
-def evaluate(events, scenario, light, reference, start, duration, target_mode='person'):
+def evaluate(events, scenario, light, reference, start, duration, target_mode='person', range_mode='monocular'):
     buckets = {}
     for e in events:
         buckets.setdefault(e['kind'], []).append(e)
@@ -254,7 +254,7 @@ def evaluate(events, scenario, light, reference, start, duration, target_mode='p
     paired_imu=[r['camera_aligned_imu_angular_speed_rps'] for r in rows
                 if finite(r['camera_aligned_imu_angular_speed_rps'])]
     # These summarize tracking availability, not an invented teacher pass/fail score.
-    summary=dict(schema='p2.gazebo.v1',target_mode=target_mode,
+    summary=dict(schema='p2.gazebo.v1',target_mode=target_mode,range_mode=range_mode,
         association_method=('fixture board projected IoU >= .5' if target_mode=='board' else
                             'single unoccluded stand.dae: projected model torso inside estimated bbox; proxy, not labeled person IoU'),
         light_label_source='operator supplied setup label, not lux measurement',

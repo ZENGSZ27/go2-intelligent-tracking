@@ -35,7 +35,7 @@ class TestP2Fixture(unittest.TestCase):
         self.assertGreater(board_frame('stop_and_go', 8).x, board_frame('stop_and_go', 7).x)
 
     def test_removed_pose_and_return_no_horizontal_jump(self):
-        for scene, duration in [('loss_short', 1.0), ('loss_long', 10.0)]:
+        for scene, duration in [('loss_short', 1.0), ('loss_long', 20.0)]:
             before, event, after = (board_frame(scene, t) for t in (7.999, 8.0, 8.0+duration))
             self.assertEqual((before.phase, event.phase, after.phase), ('moving', 'removed', 'returned'))
             self.assertGreater(event.z, 20)
@@ -99,7 +99,7 @@ class TestP2Fixture(unittest.TestCase):
         world = ET.parse(ROOT / 'worlds' / 'tracking_open.world').getroot().find('world')
         self.assertEqual(world.findtext("model[@name='target_person']/link/visual/geometry/mesh/uri"),
                          'file://media/models/stand.dae')
-        for mode, end in [('loss_short', 9.), ('loss_long', 18.)]:
+        for mode, end in [('loss_short', 9.), ('loss_long', 28.)]:
             gone = fixture_frame('person', mode, 8)
             returned = fixture_frame('person', mode, end)
             self.assertEqual((gone.phase, gone.z, returned.phase, returned.z),

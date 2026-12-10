@@ -16,7 +16,7 @@ from sensor_msgs.msg import CameraInfo
 from tf2_ros import StaticTransformBroadcaster
 
 from go2_perception.p2_vision import Camera, transform_point
-from go2_perception.p2_person_range_node import PersonRange, estimate_person, select_person
+from go2_perception.p2_person_range_node import PersonRange, estimate_person, select_person, valid_fused_target
 
 K=(300.,0.,320.,0.,300.,240.,0.,0.,1.)
 C=Camera(640,480,K)
@@ -134,3 +134,18 @@ def test_real_ros_topics_preserve_stamp_and_identity():
         probe.destroy_node()
         node.destroy_node()
         rclpy.shutdown()
+
+
+def test_v1_fusion_rejects_wrong_snapshot_or_invalid_range():
+    target = detection(4)
+    target.header.frame_id = 'base_footprint'
+    target.header.stamp.sec = 42
+    target.distance_valid = True
+    target.distance = 2.2
+    target.position_3d.x = 2.2
+    assert valid_fused_target(target, 'base_footprint', target.header.stamp)
+    assert not valid_fused_target(target, 'odom', target.header.stamp)
+    stamp = type(target.header.stamp)(sec=41)
+    assert not valid_fused_target(target, 'base_footprint', stamp)
+    target.distance_valid = False
+    assert not valid_fused_target(target, 'base_footprint', target.header.stamp)

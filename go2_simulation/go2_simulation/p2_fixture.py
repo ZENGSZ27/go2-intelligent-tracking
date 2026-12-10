@@ -5,7 +5,7 @@ import math
 SCENARIOS = ('static', 'straight', 'curve', 'stop_and_go', 'loss_short', 'loss_long')
 BOARD_X, BOARD_Z = 2.6, 0.80
 HIDE_START = 8.0
-HIDE_LENGTH = {'loss_short': 1.0, 'loss_long': 10.0}
+HIDE_LENGTH = {'loss_short': 1.0, 'loss_long': 20.0}
 MAX_TRAVEL = 16.0  # finite room; hold the end pose instead of crossing a wall
 
 

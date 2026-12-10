@@ -4,13 +4,13 @@ from go2_behavior.p2_follow import Config, Follower, scan_clearance
 
 
 def inputs(f, t, d=2., b=.1, tid=1, visible=True, gen=0, clearance=3.,
-           v=0., status='OK', estop=False, clock=None):
+           v=0., vx=0., status='OK', estop=False, clock=None):
     ros = t if clock is None else clock
     f.safety(ros, ros, t, gen, estop, not estop, 3 if estop else 0,
              status == 'CMD_TIMEOUT', False, status)
     f.scan(ros, ros, t, clearance)
     f.odom(ros, ros, t, v, 0.)
-    f.vision(ros, ros, t, tid, d, b, visible)
+    f.vision(ros, ros, t, tid, d, b, visible, vx)
     return f.step(t, ros)
 
 
@@ -32,6 +32,16 @@ def test_confirmation_and_bounds_and_close_stop():
     assert inputs(f, 1.35, d=1.53, b=.01).angular_rps == 0.
     assert inputs(f, 1.4, d=.65).reason == 'visual_min_distance'
     assert inputs(f, 1.45).state == 'STOPPED'
+
+
+def test_forward_only_on_confirmed_outward_motion_at_setpoint():
+    f = following()
+    assert inputs(f, 1.15, d=1.5, b=0., vx=.15).linear_mps == 0.
+    assert inputs(f, 1.20, d=1.5, b=0., vx=.15).linear_mps == 0.
+    assert inputs(f, 1.25, d=1.5, b=0., vx=.15).linear_mps > 0.
+    assert inputs(f, 1.30, d=1.49, b=0., vx=.15).linear_mps == 0.
+    assert inputs(f, 1.35, d=1.5, b=0., vx=0.).linear_mps == 0.
+    assert inputs(f, 1.40, d=1.5, b=0., vx=.15, visible=False).linear_mps == 0.
 
 
 def test_disarmed_and_frozen_simulation():
@@ -58,10 +68,13 @@ def test_finite_search_same_profile_only():
 
 def test_confirmation_cannot_extend_search_deadline():
     f = following()
-    for i in range(21):
+    assert inputs(f, 1.2, visible=False).state == 'LOST'
+    for i in range(1, 77):
         out = inputs(f, 1.2 + .2*i, visible=i%3==1)
+        if i == 40:
+            assert out.state in ('LOST', 'SEARCH', 'CAPTURE')
     assert out.state == 'STOPPED' and out.reason == 'search_timeout'
-    assert inputs(f, 6.).state == 'STOPPED'
+    assert inputs(f, 17.).state == 'STOPPED'
 
 
 @pytest.mark.parametrize('change,reason', [

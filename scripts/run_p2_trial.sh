@@ -67,10 +67,11 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 follow_distance="${GO2_P2_FOLLOW_DISTANCE_M:-2.2}"
 target_height="${GO2_P2_TARGET_HEIGHT_M:-1.70}"
+range_mode="${GO2_P2_RANGE_MODE:-monocular}"
 world_args=()
 if [[ -n "${GO2_P2_STATIC_X_M:-}" ]]; then world_args+=("static_x_m:=$GO2_P2_STATIC_X_M"); fi
 if [[ -n "$world" ]]; then world_args+=("world:=$world"); fi
-setsid ros2 launch go2_bringup p2_demo.launch.py "scenario:=$scenario" "target_mode:=$mode" \
+setsid ros2 launch go2_bringup p2_demo.launch.py "scenario:=$scenario" "target_mode:=$mode" "range_mode:=$range_mode" \
     "${world_args[@]}" "follow_distance_m:=$follow_distance" "target_height_m:=$target_height" \
     headless:=true auto_start:=false >"$out/launch.log" 2>&1 </dev/null &
 launch_pid=$!
@@ -169,7 +170,7 @@ fi
 
 setsid python3 -m go2_tests.p2_record --duration "$duration" --scenario "$scenario" \
     --light "$light" --output "$out/evidence" --reference "$follow_distance" \
-    --target-mode "$mode" --ready-file "$out/recorder-ready" >"$out/record.log" 2>&1 </dev/null &
+    --target-mode "$mode" --range-mode "$range_mode" --ready-file "$out/recorder-ready" >"$out/record.log" 2>&1 </dev/null &
 recorder_pid=$!
 recorder_wait_ticks=140
 # Static/light tests have no valid-target wait to absorb Gazebo cold-start time.

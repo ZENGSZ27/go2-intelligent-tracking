@@ -23,6 +23,7 @@ def tfvec(trans, rot):
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--scenario', required=True, choices=('straight','curve','stop_and_go','static','loss_short','loss_long'))
+    p.add_argument('--range-mode', choices=('monocular','v1_fusion'),default='monocular')
     p.add_argument('--target-mode', choices=('person','board'),default='person')
     p.add_argument('--light',default='normal',help='Manually supplied setup label; not a measured light level')
     p.add_argument('--duration',type=float,default=60.,help='Gazebo seconds from fixture start')
@@ -189,7 +190,7 @@ def main(argv=None):
         (a.output/'failure.json').write_text(json.dumps(failure,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(failure)); return 2
     meta=dict(scenario=a.scenario,light=a.light,reference=a.reference,start=ctx['start'],
-              duration=a.duration,target_mode=a.target_mode)
+              duration=a.duration,target_mode=a.target_mode,range_mode=a.range_mode)
     summary=dump_run(a.output,events,meta)
     print(json.dumps(summary,ensure_ascii=False,allow_nan=False))
     return 0 if summary['evidence_complete'] and not interrupted else 2

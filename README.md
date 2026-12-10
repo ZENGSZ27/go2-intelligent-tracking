@@ -1,6 +1,6 @@
 # Go2 EDU 智能目标追踪与安全避障系统
 
-> **P2 课设分支入口**：本分支在 V1 之外增加独立的单目跟随模式。默认为 V1 的人体检测与跟踪 ID（不要求目标穿特定颜色）；另有可选的彩色展板模式。两种模式只在 Gazebo 运动学仿真中验证，不启动真机驱动，不更改原 V1 的启动方式或门槛。
+> **P2 课设分支入口**：本分支在 V1 之外增加独立的单目跟随模式。默认沿用 V1 的人体检测、跟踪 ID 和原版相机＋雷达融合测距，不要求穿特定颜色。课设要展示纯单目测距时加 `range_mode:=monocular`；`target_mode:=board` 的展板模式默认仍为纯单目。两种模式只在 Gazebo 运动学仿真中验证，不启动真机驱动，不更改原 V1 的启动方式或门槛。
 
 在 WSL2 Ubuntu 22.04 / ROS 2 Humble 从本分支根目录执行：
 
@@ -16,10 +16,11 @@ ros2 launch go2_bringup p2_demo.launch.py scenario:=straight headless:=true
 
 - 同样配置环境的第二个终端观察 `ros2 topic echo /p2/target`。场景只有一个可用人体检测时可自动选择 ID，但机器人默认不运动。确认目标和场地后，运行 `ros2 service call /p2/enable std_srvs/srv/SetBool '{data: true}'`，再运行 `ros2 service call /p2/fixture/start std_srvs/srv/Trigger '{}'` 启动目标轨迹。
 - 停止：`ros2 service call /p2/enable std_srvs/srv/SetBool '{data: false}'`；仿真硬停用 `/safety/estop`，释放后不能依靠旧命令重新运动。
-- 默认按已知站立高度 `target_height_m:=1.70` 估距；这是配置假设，不是对现场任意人员的实测。指定 ID 用 `selected_target_id:=<id>`。跟随距离用 `follow_distance_m:=2.2`（仿真留出宽视野余量，可配置）；没有同 ID 的新观测时不能用另一个人的框接续。
-- 人体模式沿用 V1 的本地 YOLOv8n 权重，默认路径 `~/go2_tracking_assets/yolov8n.pt`，可用 `perception_device:=cpu` 运行（延时需重新评估）。彩色展板备选 `target_mode:=board` 不需要模型。仿真雷达只提供安全扫描，不能进入单目测距计算。
-- 关闭手动仿真后再运行自动采数：`bash scripts/run_p2_trial.sh straight /tmp/p2-straight-1 60 person normal`。逐次跑 `straight`、`curve`、`stop_and_go`，用不同输出路径；另测 `loss_short`、`loss_long`。仿真结果、离线图像结果与实测卷尺数据分开填写。不要并行启动多个 Gazebo。
+- 纯单目模式按已知站立高度 `target_height_m:=1.70` 估距；这是配置假设，不是对现场任意人员的实测。指定 ID 用 `selected_target_id:=<id>`。跟随距离用 `follow_distance_m:=2.2`（仿真留出宽视野余量，可配置）；没有同 ID 的新观测时不能用另一个人的框接续。
+- 人体模式沿用 V1 的本地 YOLOv8n 权重，默认路径 `~/go2_tracking_assets/yolov8n.pt`，可用 `perception_device:=cpu` 运行（延时需重新评估）。彩色展板备选 `target_mode:=board` 不需要模型。默认融合模式会用雷达测距；纯单目模式中雷达仅用于安全扫描。融合距离无效时不会为了继续运动而切到单目。
+- 关闭手动仿真后再运行自动采数：`bash scripts/run_p2_trial.sh straight /tmp/p2-straight-1 60 person normal`。该采数脚本默认测纯单目；要测 V1 融合，前置 `GO2_P2_RANGE_MODE=v1_fusion`。逐次跑 `straight`、`curve`、`stop_and_go`，用不同输出路径；另测 `loss_short`、`loss_long`。仿真结果、离线图像结果与实测卷尺数据分开填写。不要并行启动多个 Gazebo。
 - 仿真急停命令：`ros2 service call /safety/estop go2_interfaces/srv/SafetyEstop "{engage: true, reason: P2_DEMO}"`；查 `/cmd_vel` 为零后，释放用相同服务、`engage: false`。释放不等于重新启用，必须再调用 `/p2/enable`。
+- 默认从丢失开始计时 15 秒，先停车，再以 0.06 rad/s 原地搜索；急停、近障、超时保护不变。可用 `search_timeout_sec:=15.0` 显式配置。
 - 丢失后若目标重新出现却被上游分配了新 ID，P2 不会把它当原目标。需要换人时，先停止，然后执行 `ros2 param set /p2_person_range selected_target_id <id>`（`-1` 表示重新等待唯一候选），确认后再启用。
 - 固定距离试验可以用 `GO2_P2_STATIC_X_M=3.2 bash scripts/run_p2_trial.sh static /tmp/p2-range-32 12 person normal`。这里的 3.2 是模型的世界坐标，不是相机深度。完整指标定义见 [P2 测试与评分记录](docs/P2_EVALUATION.md)。 已完成的实测仿真记录见 [P2 Gazebo 结果](docs/P2_GAZEBO_RESULTS.md)。
 
