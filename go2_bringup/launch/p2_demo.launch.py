@@ -109,6 +109,6 @@ def generate_launch_description():
         DeclareLaunchArgument('static_x_m', default_value='', description='Optional static target world X'),
         DeclareLaunchArgument('target_height_m', default_value='1.70'),
         DeclareLaunchArgument('selected_target_id', default_value='-1'),
-        DeclareLaunchArgument('perception_device', default_value='cuda:0'),
+        DeclareLaunchArgument('perception_device', default_value='cpu'),
         OpaqueFunction(function=_assemble),
     ])
