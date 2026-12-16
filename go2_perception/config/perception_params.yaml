@@ -13,8 +13,8 @@ yolo_bytetrack_node:
     # backend: "pytorch" (ultralytics .pt), "onnx" (onnxruntime .onnx), or "mock"
     backend: "pytorch"
     model_path: "~/go2_tracking_assets/yolov8n.pt"
-    device: "cuda:0"
-    imgsz: 640
+    device: "cpu"
+    imgsz: 320
     use_half: false
     warmup_on_start: true
     allow_mock_fallback: false
